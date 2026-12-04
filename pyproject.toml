@@ -44,6 +44,7 @@ addopts = "--cov --cov-report html --cov-report term-missing --cov-fail-under 99
 
 filterwarnings = [
     "error",
+    "ignore:Skipping device Apple Paravirtual device that does not support Metal 2.0:UserWarning",
     "ignore:divide by zero encountered:RuntimeWarning",
     "ignore:invalid value encountered:RuntimeWarning",
 ]
