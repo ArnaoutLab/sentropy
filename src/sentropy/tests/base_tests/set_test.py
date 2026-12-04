@@ -293,13 +293,15 @@ set_data = (
 
 @mark.parametrize(
     "data, expected",
-    zip(
-        set_data,
-        (
-            SimilarityIdentity,
-            SimilarityIdentity,
-            SimilarityFromArray,
-            SimilarityFromArray,
+    list(
+        zip(
+            set_data,
+            (
+                SimilarityIdentity,
+                SimilarityIdentity,
+                SimilarityFromArray,
+                SimilarityFromArray,
+            ),
         ),
     ),
 )
@@ -444,7 +446,7 @@ def test_effective_counts():
     for sim in [None, SimilarityIdentity(), identity(5)]:
         m = Set(counts, sim, subsets_names=["A", "B"])
         df = m.to_dataframe(ms=["alpha", "normalized_alpha"], qs=viewpoints, level="both")
-        df.set_index(["level", "viewpoint"], inplace=True)
+        df = df.set_index(["level", "viewpoint"])
         if first_df is None:
             first_df = df
         else:
@@ -471,7 +473,7 @@ def test_effective_counts():
         sim[i, j] = sim[j, i] = val
     m = Set(counts, sim, subsets_names=["A", "B"])
     df = m.to_dataframe(qs=viewpoints, ms=LCR, level="both")
-    df.set_index(["level", "viewpoint"], inplace=True)
+    df = df.set_index(["level", "viewpoint"])
     for col in first_df:
         for ind in first_df.index:
             assert df.loc[ind][col] < first_df.loc[ind][col]

@@ -42,5 +42,11 @@ sentropy="sentropy.__main__:cli"
 [tool.pytest.ini_options]
 addopts = "--cov --cov-report html --cov-report term-missing --cov-fail-under 99"
 
+filterwarnings = [
+    "error",
+    "ignore:divide by zero encountered:RuntimeWarning",
+    "ignore:invalid value encountered:RuntimeWarning",
+]
+
 [tool.coverage.run]
 source = ["src"]

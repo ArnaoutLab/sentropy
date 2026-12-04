@@ -2,6 +2,7 @@ from typing import Union
 from numpy import (
     ndarray,
     atleast_1d,
+    errstate
 )
 from pandas import DataFrame
 
@@ -299,7 +300,8 @@ def LCR(
 
 def _compute_srd_from_ordinarinesses(P, P_ord, Q_ord, q, atol, backend):
     """Compute similarity-sensitive relative diversity from P abundance, P ordinariness and Q ordinariness."""
-    ratio = P_ord / Q_ord
+    with errstate(divide="ignore", invalid="ignore"): #because the ratio can be infinite
+        ratio = P_ord / Q_ord
     if q != 1:
         return power_mean(
             order=q - 1,

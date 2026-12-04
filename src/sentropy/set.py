@@ -3,7 +3,7 @@
 from typing import Iterable, Optional, Union
 
 from pandas import DataFrame, Index, Series, concat
-from numpy import ndarray
+from numpy import ndarray, errstate
 from scipy.sparse import issparse
 from sentropy.exceptions import InvalidArgumentError
 
@@ -233,6 +233,9 @@ class Set:
         self.subset_diversity_hash[f"subset_{m}_q={q}"] = diversity_measure
 
         if not eff_no:
+            if m == "beta_hat" and self.backend.name == "numpy":
+                with errstate(divide="ignore", invalid="ignore"): #because beta_hat can be 0, and its log can be -infinity
+                    return self.backend.log(diversity_measure)
             return self.backend.log(diversity_measure)
         else:
             return diversity_measure
@@ -257,15 +260,24 @@ class Set:
         -------
         A numpy.ndarray containing the set diversity measure.
         """
-        subset_diversity = self.subset_diversity(
-            q, m, eff_no=True
-        )  # note: eff_no must be True here !
-        diversity_measure = power_mean(
-            1 - q,
-            self.abundance.subset_normalizing_constants,
-            subset_diversity,
-            backend=self.backend,
-        )
+
+        subset_diversity = self.subset_diversity(q, m, eff_no=True)
+
+        if m == "beta_hat" and self.backend.name == "numpy":
+            with errstate(invalid="ignore"): #because subset beta_hat's can be negative, leading to a complex number for the overall set
+                diversity_measure = power_mean(
+                    1 - q,
+                    self.abundance.subset_normalizing_constants,
+                    subset_diversity,
+                    backend=self.backend,
+                )
+        else:
+            diversity_measure = power_mean(
+                1 - q,
+                self.abundance.subset_normalizing_constants,
+                subset_diversity,
+                backend=self.backend,
+            )
 
         if eff_no == False:
             return self.backend.log(diversity_measure).item()
@@ -340,7 +352,7 @@ class Set:
         )
 
         df.insert(0, "viewpoint", q)
-        df.reset_index(inplace=True)
+        df = df.reset_index()
 
         return df
 

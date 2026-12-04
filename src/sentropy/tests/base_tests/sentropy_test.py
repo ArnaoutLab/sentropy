@@ -357,8 +357,8 @@ def test_vendi_3():
 
     VE = sentropy(counts, similarity=Z, measure='vendi', q=2, level='subset',
                   eff_no=False, backend='torch')
-    assert np.allclose(np.exp(VE[0]), VS1)
-    assert np.allclose(np.exp(VE[1]), VS2)
+    assert np.allclose(np.exp(VE[0].item()), VS1)
+    assert np.allclose(np.exp(VE[1].item()), VS2)
 
 def test_vendi_4():
     """Test that an error is raised if we pass a function to the similarity argument, when computing the Vendi score"""
