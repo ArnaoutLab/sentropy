@@ -9,6 +9,7 @@ from pandas import DataFrame, read_csv
 
 # from scipy.sparse import spmatrix, issparse  # type: ignore[import]
 from sentropy.backend import get_backend
+from sentropy.exceptions import InvalidArgumentError
 
 from numpy import ndarray, tril_indices
 from torch import Tensor
@@ -181,6 +182,13 @@ class Similarity(ABC):
         self.similarities_out = similarities_out
         self.backend = backend or get_backend("numpy")
 
+    def check_n_species(self, n_species: int) -> None:
+        """Validate the similarity's dimension against a species count.
+
+        Subclasses whose similarity has a fixed matrix dimension
+        (e.g. SimilarityFromArray) override this; others are no-ops.
+        """
+
     @abstractmethod  # pragma: no cover
     def weighted_abundances(
         self,
@@ -254,6 +262,26 @@ class SimilarityFromArray(Similarity):
         super().__init__(similarities_out=similarities_out, backend=backend)
         self.similarity_raw = similarity
         self.similarity = self.backend.asarray(similarity)
+        
+        # Fail fast on input that can never be a similarity matrix.
+        # Rectangular matrices ARE allowed here: used directly (or via
+        # interset-style computations) they express the ordinariness of
+        # one set of elements with respect to another community. The
+        # public entry points (LCR, sentropy, vendi_score) additionally
+        # require a square matrix via check_n_species().
+        shape = getattr(self.similarity, "shape", None)
+        if shape is None or len(shape) != 2:
+            got = (
+                f"an array of shape {shape}"
+                if shape is not None
+                else f"an object of type {type(similarity).__name__} with no shape"
+            )
+            raise InvalidArgumentError(
+                f"A similarity matrix must be 2-D; got {got}. For the "
+                f"diversity measures, provide a square n_species x "
+                f"n_species matrix whose row/column order matches the "
+                f"species (rows) in the counts."
+            )
 
     def weighted_abundances(self, relative_abundance):
         if self.similarities_out is not None:
@@ -264,6 +292,22 @@ class SimilarityFromArray(Similarity):
 
     def self_similar_weighted_abundances(self, relative_abundances):
         return self.weighted_abundances(relative_abundances)
+
+    def check_n_species(self, n_species: int) -> None:
+        """Raise unless the matrix is square with dimension n_species.
+
+        Only the diversity-measure entry points call this: there,
+        counts, weights, and ordinariness all live in the same
+        n_species-dimensional space, so a rectangular matrix (legal for
+        direct inter-set use) is not meaningful.
+        """
+        r, c = self.similarity.shape
+        if r != n_species or c != n_species:
+            raise InvalidArgumentError(
+                f"Similarity matrix must be a square n_species x n_species "
+                f"matrix matching the counts, which have {n_species} "
+                f"species (rows); got a {r}x{c} matrix."
+            )
 
 
 class SimilarityFromDataFrame(SimilarityFromArray):

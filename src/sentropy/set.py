@@ -151,6 +151,9 @@ class Set:
             parallelize=parallelize,
             backend=self.backend,
         )
+        # Guard the documented contract: similarity dimension must
+        # equal the number of species before any matmul runs.
+        self.similarity.check_n_species(self.counts.shape[0])
 
         self._components = None
         self.subset_diversity_hash: dict = {}

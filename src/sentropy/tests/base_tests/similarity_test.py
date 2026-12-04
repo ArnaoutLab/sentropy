@@ -3,6 +3,7 @@
 from collections import defaultdict
 
 from numpy import (
+    abs,
     allclose,
     array,
     dtype,
@@ -11,6 +12,7 @@ from numpy import (
     float32,
     zeros,
     identity,
+    linspace,
     maximum,
     exp,
     random,
@@ -19,9 +21,10 @@ from numpy import (
     sqrt,
 )
 from numpy.linalg import norm
+from numpy.random import default_rng
 from pandas import DataFrame, read_csv
 import scipy.sparse  # type: ignore[import]
-from pytest import fixture, mark
+from pytest import fixture, mark, raises
 
 from sentropy.similarity import (
     SimilarityIdentity,
@@ -32,8 +35,9 @@ from sentropy.similarity import (
     SimilarityFromSymmetricFunction,
     batch_similarity,
 )
-from sentropy import Set
+from sentropy import Set, sentropy
 from sentropy.abundance import Abundance
+from sentropy.exceptions import InvalidArgumentError
 
 
 @fixture
@@ -852,3 +856,15 @@ def test_matmul():
     expected = array([[0.545], [0.248]])
     relative_abundance = similarity @ abundance
     assert allclose(expected, relative_abundance)
+
+def test_raise_error_non_2d_similarity_matrix():
+    el = linspace(0, 1, 20)
+    c = default_rng(0).integers(0, 5, size=(20, 3)).astype(float)
+    with raises(InvalidArgumentError, match="A similarity matrix must be 2-D"):
+        sentropy(c, similarity=exp(-abs(el[:, None] - el[None, :]).sum(-1)))  # 1-D by mistake
+
+def test_raise_error_wrong_size_similarity_matrix():
+    el = linspace(0, 1, 20)
+    c = default_rng(0).integers(0, 5, size=(20, 3)).astype(float)
+    with raises(InvalidArgumentError, match=r"20 species \(rows\); got a 19x19 matrix"):
+        sentropy(c, similarity=identity(19)) 
