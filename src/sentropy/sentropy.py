@@ -300,7 +300,7 @@ def LCR(
 
 def _compute_srd_from_ordinarinesses(P, P_ord, Q_ord, q, atol, backend):
     """Compute similarity-sensitive relative diversity from P abundance, P ordinariness and Q ordinariness."""
-    with errstate(divide="ignore", invalid="ignore"): #because the ratio can be infinite
+    with errstate(divide="ignore", invalid="ignore"): #because the relative sentropy can be infinite
         ratio = P_ord / Q_ord
     if q != 1:
         return power_mean(
@@ -334,7 +334,8 @@ def _compute_scd_from_ordinarinesses(P, Q_ord, q, atol, backend):
     float or array-like
         Cross-entropy value
     """
-    inv_Q_ord = 1/Q_ord
+    with errstate(divide="ignore", invalid="ignore"): #because the cross-sentropy can be infinite
+        inv_Q_ord = 1/Q_ord
     if q != 1:
         return power_mean(
             order=1 - q,
