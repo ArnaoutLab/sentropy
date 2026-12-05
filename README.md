@@ -292,7 +292,34 @@ result = sentropy(
 
 print(result)
 ```
-In this example we get an alpha diversity of around 13.21, close to the number of classes (which is 10).
+In this example we get an alpha diversity of around 13.21, close to the number of classes (which is 10). We note that the batch RMSE similarity above can be numerically unstable because it involves the subtraction of two potentially large numbers, and recommend using it with double-precision datatype (np.float64). For a more numerically stable version of the batch RMSE similarity, we can use the `cdist` function from `scipy`:
+```
+from scipy.spatial.distance import cdist
+
+@batch_similarity
+def rmse_sim_batch(A, B):
+    rmse = cdist(A, B, metric="sqeuclidean")
+    rmse = np.sqrt(rmse / A.shape[1])
+    return np.exp(-rmse)
+```
+For the user's convenience, we also provide code for a batch version of the cosine similarity (with a linear transformation applied so that the similarity is not negative):
+```
+@batch_similarity
+def cosine_sim_batch(A, B):
+    # Compute pairwise dot products
+    dot = A @ B.T
+
+    # Compute vector norms
+    norm_A = np.linalg.norm(A, axis=1)
+    norm_B = np.linalg.norm(B, axis=1)
+
+    # Compute pairwise cosine similarities
+    cosine = dot / (norm_A[:, None] * norm_B[None, :])
+
+    # Map cosine similarity from [-1, 1] to [0, 1]
+    return (1 + cosine) / 2
+```
+We note in passing that negative similarities between species can be incompatible with the Leinster-Reeve-Cobbold formalism (because the power means can become complex-valued).
 
 ## Representativeness
 
