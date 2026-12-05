@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 import scipy.sparse as sp
 import torch
-import pytest
+from pytest import raises
 
 LCR_MEASURES = (
     "alpha",
@@ -295,6 +295,16 @@ def test_sre_with_similarity_from_function():
 
     assert np.allclose(results[0], 1.0655322169685402, atol=1e-8)
 
+def test_sre_invalidargumenterror_size_mismatch():
+    sfargs = np.array([[1, 2], [3, 4], [5, 6]])
+    counts_1 = pd.DataFrame({"community_1": [1, 1, 0, 2], "community_2": [1, 0, 1, 4]})
+    counts_2 = pd.DataFrame({"community_1": [2, 1, 0], "community_2": [2, 0, 1]})
+
+    with raises(InvalidArgumentError, match='must describe the same species'):
+        sentropy(
+        counts_2, counts_1, similarity=lambda species_i, species_j: np.exp(-np.linalg.norm(species_i - species_j)), sfargs=sfargs, level="both"
+    )
+
 def test_sce_no_similarity():
     actual_1 = sentropy(np.array([0.1,0.2,0.7]), np.array([0.5,0.25, 0.25]), measure="sce")
     expected_1 = 3.7321319661472296
@@ -361,13 +371,6 @@ def test_vendi_3():
     assert np.allclose(np.exp(VE[1].item()), VS2)
 
 def test_vendi_4():
-    """Test that an error is raised if we pass a function to the similarity argument, when computing the Vendi score"""
-    with pytest.raises(InvalidArgumentError):
-        counts = np.array([[1],[2],[3]])
-        sim_function = lambda x,y : np.exp(-np.abs(x-y))
-        VS = sentropy(counts, similarity=sim_function, sfargs=np.array([-1,5,10]), measure='vendi')
-
-def test_vendi_5():
     """Test the Vendi score for negative viewpoint and non-integer viewpoint"""
     p = np.array([[1/6],[2/6],[3/6]])
     VE_1 = sentropy(p, measure="vendi", q=0.5, eff_no=False)
@@ -458,7 +461,7 @@ def test_y_abundance_length_mismatch_raises():
     w = np.ones(5)                # ... but 5 abundances
     sim = lambda a, b: 0.5
 
-    with pytest.raises(
+    with raises(
         InvalidArgumentError, match=r"5 .*4 rows|4 rows.*5"
     ):
         interset_ordinariness(X, Y, w, sim)

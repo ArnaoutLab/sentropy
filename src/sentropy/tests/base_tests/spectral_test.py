@@ -2,7 +2,7 @@ from scipy.sparse import csr_matrix
 from sentropy.exceptions import InvalidArgumentError, SpectralError
 from sentropy.spectral import vendi_score
 from sentropy.sentropy import sentropy
-from numpy import array, allclose, zeros, sum as np_sum, log as np_log, sqrt as np_sqrt, exp as np_exp, max as np_max, min as np_min
+from numpy import array, allclose, identity, zeros, sum as np_sum, log as np_log, sqrt as np_sqrt, exp as np_exp, max as np_max, min as np_min
 from numpy.linalg import eigvals
 from pandas import DataFrame
 from pandas.testing import assert_frame_equal
@@ -34,8 +34,14 @@ def test_vendi_spectralerror():
     # define a dataset consisting of two amino-acid sequences
     elements = array(['CARDYW', 'CTRDYW', 'CAKDYW'])     # amino-acid sequences (reminiscent of human IGH CDR3s)
     P = array([20, 1, 1])                                # the first is present 20 times; the second two are each present once
-    with raises(SpectralError):
+    with raises(SpectralError, match='materialized similarity'): #because the similarity is not materialized
         sentropy(P, similarity=lambda i,j: len(i)-len(j), sfargs=elements, measure='vendi')
+
+def test_vendi_spectralerror_size_mismatch():
+    P = array([20, 1, 1])
+    Z = identity(4)
+    with raises(SpectralError):
+        sentropy(P, similarity=Z, measure='vendi')
 
 def test_vendi_no_positive_eigenvalues():
     P = array([20, 1, 1])

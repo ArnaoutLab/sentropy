@@ -122,6 +122,14 @@ def vendi_score(
         backend=backend_obj,
     )
     Z = _dense_similarity(sim_obj, counts_arr.shape[0], backend_obj)
+    n = counts_arr.shape[0]
+    if Z.shape != (n, n):
+        raise SpectralError(
+            f"Similarity matrix has shape {Z.shape[0]}x{Z.shape[1]} but the "
+            f"counts have {n} species (rows). Provide an n_species x "
+            f"n_species similarity matrix whose row/column order matches "
+            f"the species order in the counts."
+        )
 
     abundance = Abundance(
         counts=counts_arr, subsets_names=subsets_names, backend=backend_obj

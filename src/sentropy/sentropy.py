@@ -524,6 +524,13 @@ def sentropy_two_abundances(
         parallelize=parallelize,
         backend=backend_obj,
     )
+    
+    if P.shape[0] != Q.shape[0]:
+        raise InvalidArgumentError(
+            f"The two inputs must describe the same species: P has "
+            f"{P.shape[0]} rows but Q has {Q.shape[0]}."
+        )
+    sim.check_n_species(P.shape[0])
 
     (P_set_ord, P_subset_ord, P_norm_ord), (Q_set_ord, Q_subset_ord, Q_norm_ord) = (
         joint_ordinariness(P_ab, Q_ab, sim)

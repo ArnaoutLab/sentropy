@@ -237,9 +237,10 @@ class SimilarityFromArray(Similarity):
     Parameters
     ----------
     similarity : ndarray or scipy sparse matrix
-        Square matrix whose entry [i, j] is the similarity between
+        Matrix whose entry [i, j] is the similarity between
         species i and species j. Row and column order must match the
-        order of species (rows) in the counts.
+        order of species (rows) in the counts. (This matrix can be non-square 
+        for the interset_ordinariness path, but otherwise should be square).
     similarities_out : ndarray, optional
         As in Similarity. On weighted_abundances, receives the
         similarity converted to a numpy array.
