@@ -55,7 +55,7 @@ DataFrame, or a SciPy sparse matrix.
 Pass lists to `q` and/or `measure`. The call then returns a
 {class}`~sentropy.sentropy.SentropyResult`, which you call to pick out a value:
 
-```python
+```{testcode}
 qs = [0.0, 1.0, 2.0, np.inf]
 measures = ["alpha", "beta", "gamma"]
 DZ = sentropy(P, similarity=S, q=qs, measure=measures)
@@ -63,6 +63,21 @@ DZ = sentropy(P, similarity=S, q=qs, measure=measures)
 for measure in measures:
     for q in qs:
         print(f"D{q:.0f}Z {measure}: {DZ(q=q, measure=measure, which='overall'):.2f}")
+```
+
+```{testoutput}
+D0Z alpha: 1.60
+D1Z alpha: 1.55
+D2Z alpha: 1.51
+DinfZ alpha: 1.32
+D0Z beta: 1.00
+D1Z beta: 1.00
+D2Z beta: 1.00
+DinfZ beta: 1.00
+D0Z gamma: 1.60
+D1Z gamma: 1.55
+D2Z gamma: 1.51
+DinfZ gamma: 1.32
 ```
 
 Because this dataset has a single class, $\alpha = \gamma$ and $\beta = 1$.
@@ -125,11 +140,18 @@ KL divergence is not symmetric, so the two values differ. Use
 `measure="sce"` for cross-sentropy. To get all pairs of classes at once pass the
 same multi-class object twice with `level="subset"`:
 
-```python
+```{testcode}
 import pandas as pd
 
 df = pd.DataFrame(P_cls)
-sentropy(df, df, similarity=S_kl, level="subset", return_dataframe=True)
+result = sentropy(df, df, similarity=S_kl, level="subset", return_dataframe=True)
+print(result)
+```
+
+```{testoutput}
+           apples   oranges
+apples   1.000000  7.842581
+oranges  8.028965  1.000000
 ```
 
 ## Similarity from a function
@@ -138,7 +160,7 @@ When the similarity matrix is too large to hold in memory, pass a function and
 the data it needs (`sfargs`). Here similarity falls off with the edit distance
 between amino-acid sequences (requires `pip install polyleven`):
 
-```python
+```{testcode}
 from polyleven import levenshtein
 
 elements = np.array(["CARDYW", "CTRDYW", "CAKDYW"])
@@ -148,7 +170,10 @@ def similarity_function(i, j):
     return 0.3 ** levenshtein(i, j)
 
 D1Z = sentropy(counts, similarity=similarity_function, sfargs=elements)
-# D1Z ≈ 1.18
+print(round(D1Z,2))
+```
+```{testoutput}
+1.18
 ```
 
 By default the computation is parallelized with Ray; pass `parallelize=False`
@@ -172,7 +197,7 @@ faster. Decorate it with {func}`~sentropy.similarity.batch_similarity`; it must
 take two 2-D arrays `A` (n×d) and `B` (m×d) and return an n×m array
 (requires `pip install rapidfuzz`):
 
-```python
+```{testcode}
 from rapidfuzz import process
 from rapidfuzz.distance import Levenshtein
 from sentropy.similarity import batch_similarity
@@ -183,11 +208,15 @@ def similarity_function(A, B):
     return 0.3 ** distances
 
 D1Z = sentropy(counts, similarity=similarity_function, symmetric=True, sfargs=elements)
-# D1Z ≈ 1.18, as with the scalar version
+print(round(D1Z,2))
 ```
+```{testoutput}
+1.18
+```
+
 Here's another example with calculating the diversity of MNIST-like digit datasets using a similarity based on the pixelwise RMSE between images:
 
-```
+```{testcode}
 import numpy as np
 from sklearn.datasets import load_digits
 from sentropy import sentropy
@@ -228,8 +257,14 @@ result = sentropy(
 
 print(result)
 ```
-In this example we get an alpha diversity of around 13.21, close to the number of classes (which is 10). We note that the batch RMSE similarity above can be numerically unstable because it involves the subtraction of two potentially large numbers, and recommend using it with double-precision datatype (np.float64). For a more numerically stable version of the batch RMSE similarity, we can use the `cdist` function from `scipy`:
+```{testoutput}
+     level  viewpoint      alpha      beta     gamma
+0  overall          1  13.208915  0.110222  1.455909
 ```
+
+In this example we get an alpha diversity of around 13.21, close to the number of classes (which is 10). We note that the batch RMSE similarity above can be numerically unstable because it involves the subtraction of two potentially large numbers, and recommend using it with double-precision datatype (np.float64). For a more numerically stable version of the batch RMSE similarity, we can use the `cdist` function from `scipy`:
+
+```python
 from scipy.spatial.distance import cdist
 
 @batch_similarity
@@ -239,7 +274,8 @@ def rmse_sim_batch(A, B):
     return np.exp(-rmse)
 ```
 For the user's convenience, we also provide code for a batch version of the cosine similarity (with a linear transformation applied so that the similarity is not negative):
-```
+
+```python
 @batch_similarity
 def cosine_sim_batch(A, B):
     # Compute pairwise dot products
@@ -262,22 +298,31 @@ We note in passing that negative similarities between species can be incompatibl
 How "ordinary" would each element of one set be in a different reference set?
 (Requires Ray.)
 
-```python
+```{testcode}
 from sentropy import interset_ordinariness
 
 X = np.array([[1.0, 0.0], [0.0, 1.0], [0.7, 0.7]])             # elements to score
 Y = np.array([[1.0, 0.0], [0.9, 0.1], [0.0, 1.0], [0.1, 0.9]])  # reference set
 Y_counts = np.array([100, 50, 25, 25])
 
-interset_ordinariness(X=X, Y=Y, Y_abundance=Y_counts,
+result = interset_ordinariness(X=X, Y=Y, Y_abundance=Y_counts,
                       similarity=lambda x, y: np.dot(x, y))
-# array([0.7375, 0.2625, 0.7   ])
+print(result)
+```
+```{testoutput}
+[0.7375 0.2625 0.7   ]
 ```
 
 ## Vendi score
 
-```python
-sentropy(P, similarity=S, measure="vendi")
+```{testcode}
+P = np.array([0.7, 0.3])
+S = np.array([[1.0, 0.2], [0.2, 1.0]])
+result = sentropy(P, similarity=S, measure="vendi")
+print(round(result,2))
+```
+```{testoutput}
+1.81
 ```
 
 The Vendi score requires a symmetric, positive semi-definite similarity matrix;
@@ -287,8 +332,11 @@ this is not checked. It cannot be combined with other measures in one call.
 
 Pass `backend="torch"`, and `device="cuda"` or `device="mps"` to run on a GPU:
 
-```python
+```{testcode}
 res = sentropy(P_cls, similarity=S_fruit, level="subset",
                measure="normalized_rho", backend="torch", device="mps")
-res(which="apples")   # a torch tensor
+print(res(which="apples"))   # a torch tensor
+```
+```{testoutput}
+tensor(0.6695, device='mps:0')
 ```
