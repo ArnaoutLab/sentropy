@@ -32,6 +32,31 @@ pd.DataFrame(
 
 Without `-similarity`, the identity matrix is used (ordinary entropy).
 
+
+## Generating the example CSV files
+
+The following Jupyter notebook generates example input files
+that can be used to run `sentropy` from the command line.
+
+It creates three files:
+
+- `count1.csv`: counts for the first dataset.
+- `count2.csv`: counts for the second dataset.
+- `similarity.csv`: pairwise similarities between the elements.
+
+The two counts files can be used to calculate relative sentropy
+or cross-sentropy, while the similarity file provides the
+precomputed similarity matrix.
+
+The notebook also illustrates how the CSV files are constructed
+from pandas DataFrames.
+
+```{toctree}
+:maxdepth: 1
+
+example_data/CLI_files
+```
+
 ## Examples
 
 One input file — LCR measures at several viewpoints:
