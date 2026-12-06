@@ -40,7 +40,7 @@ sentropy="sentropy.__main__:cli"
 "Community Guidelines" = "https://github.com/ArnaoutLab/sentropy/blob/main/docs/community.md"
 
 [tool.pytest.ini_options]
-addopts = "--cov --cov-report html --cov-report term-missing --cov-fail-under 99"
+addopts = "--cov --cov-config=pyproject.toml --cov-report html --cov-report term-missing --cov-fail-under 99"
 
 filterwarnings = [
     "error",
@@ -48,4 +48,12 @@ filterwarnings = [
 ]
 
 [tool.coverage.run]
-source = ["src"]
+source = ["src/sentropy"]
+omit = ["*/tests/*"]
+
+[tool.coverage.report]
+exclude_lines = [
+    "pass",
+    "pragma: no cover",
+    "if __name__ == .__main__.:",
+]

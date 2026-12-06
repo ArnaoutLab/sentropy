@@ -554,7 +554,7 @@ def test_property1():
     assert allclose(df1.to_numpy(), df2.to_numpy())
 
 
-def test_property2():
+def test_property2(tmp_path):
     """
     Test elementary property 2 from L&C:
     Absent species. Diversity is unchanged by adding a new species of abundance 0.
@@ -599,10 +599,9 @@ def test_property2():
     S_2b_df = DataFrame(
         {labels_2b[i]: S_2b[i] for i in range(no_species_2b - 1)}, index=labels_2b[:-1]
     )
-    S_2b_df.to_csv("S_2b_df_after_removing_zero_abundance_species.csv", index=False)
-    superset = Set(
-        counts, similarity="S_2b_df_after_removing_zero_abundance_species.csv"
-    )
+    csv_path = tmp_path / "S_2b_df_after_removing_zero_abundance_species.csv"
+    S_2b_df.to_csv(csv_path, index=False)
+    superset = Set(counts, similarity=str(csv_path))
     df2 = superset.to_dataframe(qs=viewpoints, ms=LCR).set_index(["level", "viewpoint"])
     assert allclose(df1.to_numpy(), df2.to_numpy())
 
