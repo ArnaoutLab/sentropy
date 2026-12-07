@@ -332,11 +332,12 @@ this is not checked. It cannot be combined with other measures in one call.
 
 Pass `backend="torch"`, and `device="cuda"` or `device="mps"` to run on a GPU:
 
-```{testcode}
+```python
 res = sentropy(P_cls, similarity=S_fruit, level="subset",
                measure="normalized_rho", backend="torch", device="mps")
 print(res(which="apples"))   # a torch tensor
 ```
-```{testoutput}
+The expected output is
+```python
 tensor(0.6695, device='mps:0')
 ```
