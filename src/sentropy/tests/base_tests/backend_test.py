@@ -13,6 +13,17 @@ numpy_bkd = NumpyBackend()
 torch_bkd = TorchBackend()
 torch_bkd_w_gpu = TorchBackend(device=gpu_device)
 
+def test_torch_backend_mps_dtype():
+    backend = TorchBackend(device="mps")
+
+    assert backend.device == "mps"
+    assert backend.dtype == backend.torch.float32
+
+def test_torch_backend_non_mps_dtype():
+    backend = TorchBackend(device="cpu")
+
+    assert backend.dtype == backend.torch.float64
+
 
 def test_backend_equivalence_of_array_and_asarray_and_to_numpy():
     x = np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]])
