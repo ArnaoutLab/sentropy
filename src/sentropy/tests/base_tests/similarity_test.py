@@ -868,3 +868,44 @@ def test_raise_error_wrong_size_similarity_matrix():
     c = default_rng(0).integers(0, 5, size=(20, 3)).astype(float)
     with raises(InvalidArgumentError, match=r"20 species \(rows\); got a 19x19 matrix"):
         sentropy(c, similarity=identity(19)) 
+
+def test_symmetric_function_check_n_species_mismatch():
+    """check_n_species raises when X has a different number of rows
+    than the species count of the counts."""
+    # 3 species in the counts, but X has only 2 feature rows.
+    X = array([[0.0, 1.0], [1.0, 0.0]])
+
+    def similarity(a, b):
+        return float((a == b).all())
+
+    sim = SimilarityFromSymmetricFunction(
+        func=similarity, X=X, chunk_size=1
+    )
+
+    # Exact match passes.
+    sim.check_n_species(2)
+
+    # Mismatched species count raises.
+    with raises(InvalidArgumentError) as excinfo:
+        sim.check_n_species(3)
+    assert "2" in str(excinfo.value)   # rows in X
+    assert "3" in str(excinfo.value)   # species requested
+
+def test_file_check_n_species_column_mismatch(tmp_path):
+    """check_n_species raises when the csv header declares a different
+    number of columns than the species count of the counts."""
+    # A 2x2 similarity matrix written with a 2-column header.
+    file_path = tmp_path / "similarity.csv"
+    DataFrame([[1.0, 0.5], [0.5, 1.0]]).to_csv(file_path, index=False)
+
+    sim = SimilarityFromFile(str(file_path), chunk_size=10)
+
+    # Exact match passes.
+    sim.check_n_species(2)
+
+    # Counts have 3 species but the file has only 2 columns.
+    with raises(InvalidArgumentError) as excinfo:
+        sim.check_n_species(3)
+    assert "2" in str(excinfo.value)   # columns in the file
+    assert "3" in str(excinfo.value)   # species requested
+    assert str(file_path) in str(excinfo.value)

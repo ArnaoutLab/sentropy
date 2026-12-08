@@ -363,6 +363,19 @@ class SimilarityFromFile(Similarity):
         self.path = Path(similarity_file_path)
         self.chunk_size = chunk_size
 
+    def check_n_species(self, n_species: int) -> None:
+        """Fail fast if the header doesn't declare n_species columns."""
+        header = read_csv(self.path, nrows=0, sep=None, engine="python")
+        n_columns = header.shape[1]
+        if n_columns != n_species:
+            raise InvalidArgumentError(
+                f"The similarity file '{self.path}' has {n_columns} columns "
+                f"(per its header) but the counts have {n_species} species "
+                f"(rows). The file must contain a square n_species x "
+                f"n_species matrix whose row and column order matches the "
+                f"species order in the counts."
+            )
+
     def weighted_abundances(self, relative_abundance):
         weighted_abundances = self.backend.zeros(relative_abundance.shape)
         i = 0
@@ -432,6 +445,17 @@ class SimilarityFromSymmetricFunction(Similarity):
         self.func = func
         self.X = X
         self.chunk_size = chunk_size
+
+    def check_n_species(self, n_species: int) -> None:
+        """The implicit matrix is X.shape[0]-square; X must match the counts."""
+        n = self.X.shape[0]
+        if n != n_species:
+            raise InvalidArgumentError(
+                f"The feature array X has {n} rows but the counts have "
+                f"{n_species} species (rows). A callable similarity is "
+                f"evaluated on pairs of rows of X, so X must have one row "
+                f"per species, in the same order as the counts."
+            )
 
     def is_expensive(self):
         return True
