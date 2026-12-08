@@ -184,9 +184,7 @@ class Similarity(ABC):
 
     def check_n_species(self, n_species: int) -> None:
         """Validate the similarity's dimension against a species count.
-
-        Subclasses whose similarity has a fixed matrix dimension
-        (e.g. SimilarityFromArray) override this; others are no-ops.
+        Implemented in subclasses (SimilarityFromArray, SimilarityFromSymmetricFunction, SimilarityFromFile).
         """
 
     @abstractmethod  # pragma: no cover
