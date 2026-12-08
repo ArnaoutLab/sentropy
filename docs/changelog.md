@@ -3,6 +3,10 @@
 Newest first. Version numbers follow the project's release tags.
 
 * Version 1.7.0: implemented batch similarity function
+  * 1.7.3
+    * Updating documentations and performance benchmark
+    * Improved warning and error messages
+    * Resolved issue #15 to #20
   * 1.7.2
   	* Documentation updates
   	* warning for negative similarity matrix entries

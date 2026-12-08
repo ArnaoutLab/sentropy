@@ -1,3 +1,13 @@
+from pytest import fixture, mark, importorskip, raises
+
+ray = importorskip(
+    "ray",
+    reason="Ray is an optional dependency"
+)
+
+import numpy as np
+import pandas as pd
+import torch
 from numpy import (
     sqrt,
     all as np_all,
@@ -8,14 +18,14 @@ from numpy import (
     empty,
     dot,
     random,
+    inf
 )
+
 from numpy.random import default_rng
 from numpy.linalg import norm
 
 from pandas import DataFrame
 from numpy.linalg import norm
-from pytest import fixture, mark
-import ray
 
 from sentropy import Set, sentropy
 from sentropy.backend import get_backend
@@ -40,7 +50,8 @@ from sentropy.tests.base_tests.similarity_test import (
     X_3by1,
     X_3by2,
 )
-
+from sentropy.exceptions import InvalidArgumentError
+from sentropy.sentropy import sentropy, interset_ordinariness
 
 def ray_fix(monkeypatch):
     monkeypatch.setattr(ray, "put", mockray.put)
@@ -426,3 +437,228 @@ def test_batch_cosine_similarity_agrees_with_scalar_cosine_similarity_with_ray()
     val_batch_2 = sentropy(counts, similarity=cos_batch, symmetric=False, 
         sfargs=X, measure="alpha", q=1, parallelize=True)
     assert allclose(val_scalar_2, val_batch_2)
+
+
+## functions in other file and requires ray
+def test_arguments_symmetric_and_parallelize():
+    sfargs = np.array([[1, 2], [3, 4], [5, 6]])
+
+    def similarity_function(species_i, species_j):
+        return 1 / (1 + np.linalg.norm(species_i - species_j))
+
+    results_1 = sentropy(
+        np.array([[1, 1], [1, 0], [0, 1]]),
+        q=[1],
+        similarity=similarity_function,
+        sfargs=sfargs,
+        chunk_size=10,
+        parallelize=False,
+        return_dataframe=True,
+    )
+
+    results_2 = sentropy(
+        np.array([[1, 1], [1, 0], [0, 1]]),
+        q=[1],
+        similarity=similarity_function,
+        sfargs=sfargs,
+        chunk_size=10,
+        return_dataframe=True,
+    )
+
+    results_3 = sentropy(
+        np.array([[1, 1], [1, 0], [0, 1]]),
+        q=[1],
+        similarity=similarity_function,
+        sfargs=sfargs,
+        chunk_size=10,
+        symmetric=True,
+        parallelize=False,
+        return_dataframe=True,
+    )
+
+    results_4 = sentropy(
+        np.array([[1, 1], [1, 0], [0, 1]]),
+        q=[1],
+        similarity=similarity_function,
+        sfargs=sfargs,
+        chunk_size=10,
+        symmetric=True,
+        return_dataframe=True,
+    )
+
+    assert results_1.equals(results_2)
+    assert results_1.equals(results_3)
+    assert results_1.equals(results_4)
+
+def test_sre_with_similarity_from_function():
+    sfargs = np.array([[1, 2], [3, 4], [5, 6]])
+    counts_1 = pd.DataFrame({"community_1": [1, 1, 0], "community_2": [1, 0, 1]})
+    counts_2 = pd.DataFrame({"community_1": [2, 1, 0], "community_2": [2, 0, 1]})
+
+    results = sentropy(
+        counts_2, counts_1, similarity=lambda species_i, species_j: np.exp(-np.linalg.norm(species_i - species_j)), sfargs=sfargs, level="both"
+    )
+
+    assert np.allclose(results[0], 1.0655322169685402, atol=1e-8)
+
+def test_sre_invalidargumenterror_size_mismatch():
+    sfargs = np.array([[1, 2], [3, 4], [5, 6]])
+    counts_1 = pd.DataFrame({"community_1": [1, 1, 0, 2], "community_2": [1, 0, 1, 4]})
+    counts_2 = pd.DataFrame({"community_1": [2, 1, 0], "community_2": [2, 0, 1]})
+
+    with raises(InvalidArgumentError, match='must describe the same species'):
+        sentropy(
+        counts_2, counts_1, similarity=lambda species_i, species_j: np.exp(-np.linalg.norm(species_i - species_j)), sfargs=sfargs, level="both"
+    )
+
+def test_interset_ordinariness():
+    # Three objects in X whose ordinariness we want to calculate.
+    X = np.array([
+        [1.0, 0.0],
+        [0.0, 1.0],
+        [0.7, 0.7],
+    ])
+
+    # Four objects in the reference set Y.
+    Y = np.array([
+        [1.0, 0.0],
+        [0.9, 0.1],
+        [0.0, 1.0],
+        [0.1, 0.9],
+    ])
+
+    # Raw counts for the four elements of Y.
+    Y_counts = np.array([100, 50, 25, 25])
+
+    ordinariness = interset_ordinariness(
+        X=X,
+        Y=Y,
+        Y_abundance=Y_counts,
+        similarity=lambda x,y : np.dot(x,y), 
+    )
+    expected = np.array([0.7375, 0.2625, 0.7   ])
+    assert np.allclose(ordinariness, expected)
+
+def test_interset_ordinariness_uniqueness():
+    X = np.array([
+        [0],
+        [1],
+        [0],
+        [2],
+    ])
+
+    Y = np.array([
+        [0],
+        [1],
+        [0], 
+        [2],
+        [1],
+    ])
+
+    Y_abundance = np.array([2, 1, 3, 4, 2,])
+
+
+    result = interset_ordinariness(
+        X=X,
+        Y=Y,
+        Y_abundance=Y_abundance,
+        similarity=lambda x, y: 1 if x == y else 0,
+        backend="numpy",
+        device="cpu",
+    )
+    expected = np.array([5/12, 3/12, 5/12, 4/12])
+    assert np.allclose(result, expected)
+
+    result2 = interset_ordinariness(
+        X=torch.Tensor(X),
+        Y=torch.Tensor(Y),
+        Y_abundance=torch.Tensor(Y_abundance),
+        similarity=lambda x, y: 1 if x == y else 0,
+        backend="torch",
+        device="cpu",
+    )
+    expected2 = torch.Tensor(expected)
+    assert torch.allclose(result2, expected2)
+
+def test_symmetric_similarity_function():
+    LCR = (
+    "alpha",
+    "rho",
+    "beta",
+    "gamma",
+    "normalized_alpha",
+    "normalized_rho",
+    "normalized_beta",
+    "rho_hat",
+    "beta_hat",
+    )
+    X = array([[1, 2], [3, 4], [5, 6]])
+
+    set1 = Set(
+        array([[1, 1], [1, 0], [0, 1]]),
+        similarity=lambda species_i, species_j: 1 / (1 + norm(species_i - species_j)),
+        X=X,
+        chunk_size=10,
+        parallelize = True
+    )
+
+    set2 = Set(
+        array([[1, 1], [1, 0], [0, 1]]),
+        similarity=lambda species_i, species_j: 1 / (1 + norm(species_i - species_j)),
+        X=X,
+        chunk_size=10,
+        symmetric=True,
+        parallelize = True
+
+    )
+
+    assert set1.to_dataframe(qs=[0, 1, inf], ms=LCR).equals(set2.to_dataframe(qs=[0, 1, inf], ms=LCR))
+
+
+def test_property1():
+    """
+    Test elementary property 1 from L&C:
+    Symmetry. Diversity is unchanged by the order in which the species happen to be listed.
+    """
+    X = DataFrame(
+        {
+            "red": [255, 245, 245, 213, 44],
+            "green": [0, 108, 236, 227, 13],
+            "blue": [0, 66, 66, 120, 92],
+            "core": [100, 0, 0, 100, 0],
+            "round": [90, 95, 20, 50, 90],
+        },
+        index=["apple", "orange", "banana", "pear", "blueberry"],
+    )
+    communities = DataFrame(
+        {"bowl": [3, 1, 5, 1, 0], "fridge": [1, 4, 0, 1, 20]},
+        index=["apple", "orange", "banana", "pear", "blueberry"],
+    )
+
+    num_species = communities.shape[0]
+    viewpoints = [0, 1, 2, 4, 88, inf]
+    measures = [
+        "alpha",
+        "rho",
+        "beta",
+        "gamma",
+        "normalized_alpha",
+        "normalized_rho",
+        "normalized_beta",
+        "rho_hat",
+    ]
+
+    def get_result():
+        superset = Set(
+            communities, similarity=lambda species_i, species_j: 1 / (1 + norm(species_i - species_j) / 100), X=X.to_numpy(), 
+            symmetric=True, parallelize = True
+        )
+        return superset.to_dataframe(qs=viewpoints, ms=measures).set_index(
+            ["level", "viewpoint"]
+        )
+
+    df1 = get_result()
+    X = X.sort_index()
+    communities = communities.sort_index()
+    df2 = get_result()
+    assert allclose(df1.to_numpy(), df2.to_numpy())

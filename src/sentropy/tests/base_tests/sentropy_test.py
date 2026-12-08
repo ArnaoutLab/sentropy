@@ -131,56 +131,6 @@ def test_return_dataframe():
     assert df["normalized_alpha"][0] <= df["gamma"][0]
 
 
-def test_arguments_symmetric_and_parallelize():
-    sfargs = np.array([[1, 2], [3, 4], [5, 6]])
-
-    def similarity_function(species_i, species_j):
-        return 1 / (1 + np.linalg.norm(species_i - species_j))
-
-    results_1 = sentropy(
-        np.array([[1, 1], [1, 0], [0, 1]]),
-        q=[1],
-        similarity=similarity_function,
-        sfargs=sfargs,
-        chunk_size=10,
-        parallelize=False,
-        return_dataframe=True,
-    )
-
-    results_2 = sentropy(
-        np.array([[1, 1], [1, 0], [0, 1]]),
-        q=[1],
-        similarity=similarity_function,
-        sfargs=sfargs,
-        chunk_size=10,
-        return_dataframe=True,
-    )
-
-    results_3 = sentropy(
-        np.array([[1, 1], [1, 0], [0, 1]]),
-        q=[1],
-        similarity=similarity_function,
-        sfargs=sfargs,
-        chunk_size=10,
-        symmetric=True,
-        parallelize=False,
-        return_dataframe=True,
-    )
-
-    results_4 = sentropy(
-        np.array([[1, 1], [1, 0], [0, 1]]),
-        q=[1],
-        similarity=similarity_function,
-        sfargs=sfargs,
-        chunk_size=10,
-        symmetric=True,
-        return_dataframe=True,
-    )
-
-    assert results_1.equals(results_2)
-    assert results_1.equals(results_3)
-    assert results_1.equals(results_4)
-
 def test_torch_backend():
     # a dataset with two classes, "apples" and "oranges"
     P1 = np.array([12, 3, 0, 0])                  # apples; e.g. 12 Granny Smith and 3 McIntosh (but no oranges)
@@ -290,7 +240,7 @@ def test_sre_with_similarity_from_function():
     counts_2 = pd.DataFrame({"community_1": [2, 1, 0], "community_2": [2, 0, 1]})
 
     results = sentropy(
-        counts_2, counts_1, similarity=lambda species_i, species_j: np.exp(-np.linalg.norm(species_i - species_j)), sfargs=sfargs, level="both"
+        counts_2, counts_1, similarity=lambda species_i, species_j: np.exp(-np.linalg.norm(species_i - species_j)), sfargs=sfargs, level="both", parallelize = False
     )
 
     assert np.allclose(results[0], 1.0655322169685402, atol=1e-8)
@@ -302,7 +252,7 @@ def test_sre_invalidargumenterror_size_mismatch():
 
     with raises(InvalidArgumentError, match='must describe the same species'):
         sentropy(
-        counts_2, counts_1, similarity=lambda species_i, species_j: np.exp(-np.linalg.norm(species_i - species_j)), sfargs=sfargs, level="both"
+        counts_2, counts_1, similarity=lambda species_i, species_j: np.exp(-np.linalg.norm(species_i - species_j)), sfargs=sfargs, level="both", parallelize = False
     )
 
 def test_sce_no_similarity():
@@ -383,75 +333,6 @@ def test_vendi_4():
     VS_2 = sentropy(p, measure="vendi", q=-1)
     expected_VS_2 = np.sqrt(np.sum(1/p))
     assert np.allclose(VS_2, expected_VS_2)
-
-def test_interset_ordinariness():
-    # Three objects in X whose ordinariness we want to calculate.
-    X = np.array([
-        [1.0, 0.0],
-        [0.0, 1.0],
-        [0.7, 0.7],
-    ])
-
-    # Four objects in the reference set Y.
-    Y = np.array([
-        [1.0, 0.0],
-        [0.9, 0.1],
-        [0.0, 1.0],
-        [0.1, 0.9],
-    ])
-
-    # Raw counts for the four elements of Y.
-    Y_counts = np.array([100, 50, 25, 25])
-
-    ordinariness = interset_ordinariness(
-        X=X,
-        Y=Y,
-        Y_abundance=Y_counts,
-        similarity=lambda x,y : np.dot(x,y),
-    )
-    expected = np.array([0.7375, 0.2625, 0.7   ])
-    assert np.allclose(ordinariness, expected)
-
-def test_interset_ordinariness_uniqueness():
-    X = np.array([
-        [0],
-        [1],
-        [0],
-        [2],
-    ])
-
-    Y = np.array([
-        [0],
-        [1],
-        [0], 
-        [2],
-        [1],
-    ])
-
-    Y_abundance = np.array([2, 1, 3, 4, 2,])
-
-
-    result = interset_ordinariness(
-        X=X,
-        Y=Y,
-        Y_abundance=Y_abundance,
-        similarity=lambda x, y: 1 if x == y else 0,
-        backend="numpy",
-        device="cpu",
-    )
-    expected = np.array([5/12, 3/12, 5/12, 4/12])
-    assert np.allclose(result, expected)
-
-    result2 = interset_ordinariness(
-        X=torch.Tensor(X),
-        Y=torch.Tensor(Y),
-        Y_abundance=torch.Tensor(Y_abundance),
-        similarity=lambda x, y: 1 if x == y else 0,
-        backend="torch",
-        device="cpu",
-    )
-    expected2 = torch.Tensor(expected)
-    assert torch.allclose(result2, expected2)
 
 def test_y_abundance_length_mismatch_raises():
     """Y_abundance with 5 counts against Y with 4 rows must raise

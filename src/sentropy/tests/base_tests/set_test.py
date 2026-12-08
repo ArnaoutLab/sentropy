@@ -493,6 +493,7 @@ def test_symmetric_similarity_function():
         similarity=lambda species_i, species_j: 1 / (1 + norm(species_i - species_j)),
         X=X,
         chunk_size=10,
+        parallelize = False
     )
 
     set2 = Set(
@@ -501,6 +502,8 @@ def test_symmetric_similarity_function():
         X=X,
         chunk_size=10,
         symmetric=True,
+        parallelize = False
+
     )
 
     assert set1.to_dataframe(qs=[0, 1, inf], ms=LCR).equals(set2.to_dataframe(qs=[0, 1, inf], ms=LCR))
@@ -541,7 +544,8 @@ def test_property1():
 
     def get_result():
         superset = Set(
-            communities, similarity=lambda species_i, species_j: 1 / (1 + norm(species_i - species_j) / 100), X=X.to_numpy(), symmetric=True
+            communities, similarity=lambda species_i, species_j: 1 / (1 + norm(species_i - species_j) / 100), X=X.to_numpy(), 
+            symmetric=True, parallelize = False
         )
         return superset.to_dataframe(qs=viewpoints, ms=measures).set_index(
             ["level", "viewpoint"]
