@@ -9,7 +9,6 @@ import pandas as pd
 from sentropy.similarity import batch_similarity
 from sentropy import sentropy
 import ray
-from importlib.metadata import version
 import numpy as np
 import threading
 import json
