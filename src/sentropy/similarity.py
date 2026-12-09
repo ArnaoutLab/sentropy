@@ -374,9 +374,12 @@ class SimilarityFromFile(Similarity):
                 f"species order in the counts."
             )
 
+
     def weighted_abundances(self, relative_abundance):
         weighted_abundances = self.backend.zeros(relative_abundance.shape)
+        n_species = relative_abundance.shape[0]
         i = 0
+
         with read_csv(
             self.path,
             chunksize=self.chunk_size,
@@ -386,15 +389,37 @@ class SimilarityFromFile(Similarity):
         ) as similarity_matrix_chunks:
             for chunk in similarity_matrix_chunks:
                 chunk_as_numpy = chunk.to_numpy()
-                # convert chunk to backend array
                 chunk_backend = self.backend.asarray(chunk_as_numpy)
-                weighted_abundances[i : i + self.chunk_size, :] = self.backend.matmul(
+
+                n_rows = chunk.shape[0]
+                end = i + n_rows
+
+                if end > n_species:
+                    raise InvalidArgumentError(
+                        f"The similarity file '{self.path}' contains more "
+                        f"than {n_species} data rows, but the counts have "
+                        f"{n_species} species (rows)."
+                    )
+
+                weighted_abundances[i:end, :] = self.backend.matmul(
                     chunk_backend, relative_abundance
                 )
+
                 if self.similarities_out is not None:
-                    self.similarities_out[i : i + self.chunk_size, :] = chunk_as_numpy
-                i += self.chunk_size
+                    self.similarities_out[i:end, :] = chunk_as_numpy
+
+                i = end
+
+        if i != n_species:
+            raise InvalidArgumentError(
+                f"The similarity file '{self.path}' contains {i} data rows, "
+                f"but the counts have {n_species} species (rows). "
+                f"The file must contain a square n_species x n_species "
+                f"matrix."
+            )
+
         return weighted_abundances
+
 
     def is_expensive(self):
         return True

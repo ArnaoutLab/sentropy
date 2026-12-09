@@ -19,6 +19,8 @@ from numpy import (
     empty,
     empty_like,
     sqrt,
+    ones,
+    eye,
 )
 from numpy.linalg import norm
 from numpy.random import default_rng
@@ -909,3 +911,35 @@ def test_file_check_n_species_column_mismatch(tmp_path):
     assert "2" in str(excinfo.value)   # columns in the file
     assert "3" in str(excinfo.value)   # species requested
     assert str(file_path) in str(excinfo.value)
+
+def test_similarity_file_with_too_few_rows(tmp_path):
+    path = tmp_path / "similarity.csv"
+    n_species = 20
+
+    sim_matrix = eye(19, n_species)
+    DataFrame(
+        sim_matrix,
+        columns=[f"species_{i}" for i in range(n_species)],
+    ).to_csv(path, index=False)
+
+    similarity = SimilarityFromFile(path, chunk_size=10)
+    abundance = ones((n_species, 1))
+
+    with raises(InvalidArgumentError, match="19 data rows"):
+        similarity.weighted_abundances(abundance)
+
+def test_similarity_file_with_too_many_rows(tmp_path):
+    path = tmp_path / "similarity.csv"
+    n_species = 20
+
+    sim_matrix = eye(21, n_species)
+    DataFrame(
+        sim_matrix,
+        columns=[f"species_{i}" for i in range(n_species)],
+    ).to_csv(path, index=False)
+
+    similarity = SimilarityFromFile(path, chunk_size=10)
+    abundance = ones((n_species, 1))
+
+    with raises(InvalidArgumentError, match="more than 20"):
+        similarity.weighted_abundances(abundance)
