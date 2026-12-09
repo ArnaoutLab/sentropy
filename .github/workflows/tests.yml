@@ -5,13 +5,18 @@ on:
   push:
     branches:
       - main
-    paths-ignore:
-      - '**/README.md'
+    paths:
+      - 'src/**'
+      - 'pyproject.toml'
+      - '.github/workflows/tests.yml'
+
   pull_request:
     branches:
       - main
-    paths-ignore:
-      - '**/README.md'
+    paths:
+      - 'src/**'
+      - 'pyproject.toml'
+      - '.github/workflows/tests.yml'
 
 jobs:
   test-basic-and-ray:
