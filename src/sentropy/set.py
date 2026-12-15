@@ -185,7 +185,8 @@ class Set:
 
         Returns
         -------
-        A numpy.ndarray with a diversity measure for each subset.
+        A numpy.ndarray with a diversity measure for each subset. 
+        A subset with no individuals yeilds NaN for that entry; other subsets are unaffected.
         """
         if m not in self.MEASURES:
             raise (
@@ -219,7 +220,6 @@ class Set:
             order=1 - q,
             weights=self.abundance.normalized_subset_abundance,
             items=ratio,
-            atol=self.abundance.min_count,
             backend=self.backend,
         )
         if m in {"beta", "normalized_beta"}:
