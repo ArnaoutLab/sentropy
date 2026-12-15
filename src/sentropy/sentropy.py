@@ -380,7 +380,7 @@ def _compute_sre(
 
     results = {}
     if level in ("both", "overall"):
-        val = _compute_srd_from_ordinarinesses(P_set_ab, P_set_ord, Q_set_ord, q, backend)
+        val = _compute_srd_from_ordinarinesses(P_set_ab[:,0], P_set_ord[:,0], Q_set_ord[:,0], q, backend)
         results["overall"] = backend.log(val) if not eff_no else val
 
     if level in ("both", "subset"):
@@ -424,7 +424,7 @@ def _compute_sce(
 
     results = {}
     if level in ("both", "overall"):
-        val = _compute_scd_from_ordinarinesses(P_set_ab, Q_set_ord, q, backend)
+        val = _compute_scd_from_ordinarinesses(P_set_ab[:,0], Q_set_ord[:,0], q, backend)
         results["overall"] = backend.log(val) if not eff_no else val
 
     if level in ("both", "subset"):
