@@ -343,8 +343,7 @@ def _compute_sre(
     evaluates the similarity-sensitive analogue of relative
     diversity/entropy, following https://arxiv.org/abs/1404.6520. The
     per-element ratio P_ordinariness / Q_ordinariness is aggregated as
-    a weighted power mean of order q − 1 (or, for q = 1, as
-    prod(ratio ** P)).
+    a weighted power mean of order q − 1.
 
     Parameters
     ----------

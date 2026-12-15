@@ -186,7 +186,7 @@ class Set:
         Returns
         -------
         A numpy.ndarray with a diversity measure for each subset. 
-        A subset with no individuals yeilds NaN for that entry; other subsets are unaffected.
+        A subset with no individuals yields NaN for that entry; other subsets are unaffected.
         """
         if m not in self.MEASURES:
             raise (
