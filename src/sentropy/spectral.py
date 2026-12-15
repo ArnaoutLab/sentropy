@@ -46,7 +46,16 @@ def _spectral_entropy(Z, p, q: float, backend) -> float:
     package-wide convention (cf. parameters.ValidateViewpoint),
     q > 100 is treated as q = infinity, which selects only the
     largest eigenvalue: H_inf = -log(max prob).
+
+    An empty (sub)community — an all-zero abundance vector — has no
+    abundance-weighted spectrum, and returns NaN.
     """
+    if not backend.any(p != 0):
+        # Empty (sub)community: return NaN rather than feeding a
+        # zero (or, previously, NaN) vector into the
+        # eigendecomposition, which raised LinAlgError.
+        return backend.asarray(float("nan"))
+        
     sqrt_p = backend.sqrt(p)
     Z_p = backend.multiply(Z, backend.outer(sqrt_p, sqrt_p))
     eigenvalues = backend.eigvalsh(Z_p)

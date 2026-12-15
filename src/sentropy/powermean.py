@@ -12,11 +12,8 @@ from sentropy.exceptions import InvalidArgumentError
 from sentropy.backend import get_backend
 
 
-def __validate_power_mean_args(
-    weights, items, atol: float, weight_is_nonzero, backend
-) -> None:
+def __validate_power_mean_args(weights, items) -> None:
     """Validates arguments for power_mean."""
-    # use backend.shape if available
     shape = getattr(weights, "shape", None)
     if shape is None:
         raise InvalidArgumentError("'weights' must have a shape attribute")
@@ -24,29 +21,44 @@ def __validate_power_mean_args(
         raise InvalidArgumentError(
             f"'weights' shape must have 1 or 2 dimensions, but 'weights' had shape {shape}."
         )
-    if getattr(weights, "shape", None) != getattr(items, "shape", None):
+    if weights.shape != items.shape:
         raise InvalidArgumentError(
             f"Shape of 'weights' ({weights.shape}) must be the same as"
             f" shape of 'items' ({items.shape})."
         )
-    # all_0_column = all(~weight_is_nonzero, axis=0)
-    all_0_column = backend.all(~weight_is_nonzero, axis=0)
-    if backend.any(all_0_column):
-        raise InvalidArgumentError(
-            "Argument 'weights' must have at least one nonzero weight in each column. A weight is"
-            " considered 0 if its absolute value is greater than or equal to"
-            f" configurable minimum threshold: {atol:.2e}."
-        )
+
+
+def _mask_all_zero_columns(result, weight_is_nonzero, backend):
+    """Return `result` with NaN wherever every weight in a column was zero.
+
+    A weighted mean over an empty set of elements is undefined, so it is
+    returned as NaN instead of raising. Non-empty columns are untouched.
+    Handles the 1-D (single-column) case, where the reduction yields a
+    scalar.
+    """
+    empty = backend.all(~weight_is_nonzero, axis=0)
+    if not backend.any(empty):
+        return result
+    result = backend.asarray(result)
+    if result.ndim == 0:
+        # 1-D input whose only column was entirely zero-weighted.
+        return backend.asarray(float("nan"))
+    result[empty] = float("nan")
+    return result
 
 
 def power_mean(
     order: float,
     weights,
     items,
-    atol: float = 1e-9,
     backend=None,
 ):
     """Calculates weighted power means.
+
+    Weights that are exactly zero are ignored; all other weights
+    contribute, however small they are. Columns (or a 1-D input) in
+    which *every* weight is zero yield NaN, since a weighted mean over
+    an empty set of elements is undefined.
 
     If backend is None, will select torch backend if inputs are torch tensors,
     otherwise numpy backend is used.
@@ -56,26 +68,26 @@ def power_mean(
     if type(backend) == str:
         backend = get_backend(backend)
 
-    abs_weights = backend.abs(weights)
-    weight_is_nonzero = abs_weights >= atol
-    __validate_power_mean_args(weights, items, atol, weight_is_nonzero, backend)
+    __validate_power_mean_args(weights, items)
+    weight_is_nonzero = backend.abs(weights) != 0
 
     # Analytical limits
     if order < -100:
-        return backend.amin(items, axis=0, where=weight_is_nonzero, initial=_np_inf)
+        result = backend.amin(items, axis=0, where=weight_is_nonzero, initial=_np_inf)
     elif order > 100:
-        return backend.amax(items, axis=0, where=weight_is_nonzero, initial=-_np_inf)
-    elif backend.isclose(order, 0, atol):
-        # product of power(items, weights) across axis 0 where weight_is_nonzero
-        return backend.prod(
+        result = backend.amax(items, axis=0, where=weight_is_nonzero, initial=-_np_inf)
+    elif backend.isclose(order, 0, 1e-9):
+        # order ~= 0: weighted product
+        result = backend.prod(
             backend.power(items, weights, where=weight_is_nonzero),
             axis=0,
             where=weight_is_nonzero,
         )
-
     else:
         result = backend.zeros(shape=items.shape)
         backend.power(items, order, where=weight_is_nonzero, out=result)
         backend.multiply(result, weights, where=weight_is_nonzero, out=result)
         items_sum = backend.sum(result, axis=0, where=weight_is_nonzero)
-        return backend.power(items_sum, 1.0 / order)
+        result = backend.power(items_sum, 1.0 / order)
+
+    return _mask_all_zero_columns(result, weight_is_nonzero, backend)

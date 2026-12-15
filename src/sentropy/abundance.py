@@ -15,6 +15,7 @@ from pandas import DataFrame
 
 from sentropy.backend import get_backend, BaseBackend
 from sentropy.similarity import Similarity
+from sentropy.exceptions import InvalidArgumentError
 
 def normalize_counts(counts):
     """Convert counts to ndarray and extract subset names."""
@@ -71,7 +72,6 @@ class Abundance:
     set_abundance or subset_normalizing_constants.
 
     Dependency chain:
-        total ← min_count
         total ← subset_abundance ← set_abundance
         subset_abundance ← subset_normalizing_constants ← normalized_subset_abundance
     """
@@ -91,9 +91,17 @@ class Abundance:
         self.subsets_names = subsets_names
         self.num_subsets = self.counts.shape[1]
 
+        # An all-zero counts table has no probability distribution to
+        # normalize; fail fast with a clear message (mirrors
+        # rdiversity's "Partition must not sum to zero").
+        if not self.backend.any(self.counts != 0):
+            raise InvalidArgumentError(
+                "counts must not sum to zero: an all-zero abundance table "
+                "has no probability distribution to normalize."
+            )
+
         # Lazy caches — populated on first access
         self._total = None
-        self._min_count = None
         self._subset_abundance = None
         self._set_abundance = None
         self._subset_normalizing_constants = None
@@ -107,16 +115,6 @@ class Abundance:
         if self._total is None:
             self._total = self.backend.sum(self.counts)
         return self._total
-
-    @property
-    def min_count(self):
-        """Small nonzero value for numerical stability in power_mean."""
-        if self._min_count is None:
-            total_scalar = float(self.total)
-            self._min_count = min(
-                1.0 / (total_scalar if total_scalar != 0 else 1.0), 1e-9
-            )
-        return self._min_count
 
     @property
     def subset_abundance(self):
@@ -145,10 +143,18 @@ class Abundance:
 
     @property
     def normalized_subset_abundance(self):
-        """Subset-normalized abundances: each column sums to 1."""
+        """Subset-normalized abundances: each non-empty column sums
+        to 1. An empty subset (all-zero column) stays all-zero
+        instead of becoming NaN."""
         if self._normalized_subset_abundance is None:
+            denom = self.subset_normalizing_constants
+            # Guard 0/0 for empty subsets: a zero denominator is
+            # replaced by 1, so an empty subset yields an all-zero
+            # column rather than NaN. (Adding the boolean mask works
+            # for both numpy and torch via bool->float promotion.)
+            safe_denom = denom + (denom == 0)
             self._normalized_subset_abundance = (
-                self.subset_abundance / self.subset_normalizing_constants
+                self.subset_abundance / safe_denom
             )
         return self._normalized_subset_abundance
 

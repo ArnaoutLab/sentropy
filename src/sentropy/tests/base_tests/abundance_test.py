@@ -6,7 +6,7 @@ from pandas import DataFrame
 from pytest import mark, raises
 
 from sentropy.abundance import Abundance, normalize_counts
-
+from sentropy.exceptions import InvalidArgumentError
 
 def counts_array_3by2():
     return array([[2, 4], [3, 0], [0, 1]])
@@ -225,3 +225,7 @@ class TestAbundance:
 def test_TypeError_in_normalize_counts():
     with raises(TypeError, match="numpy ndarray"):
         normalize_counts([[1,2],[3,4]])
+
+def test_abundance_raises_zero_counts():
+    with raises(InvalidArgumentError, match="must not sum to zero"):
+         ab = Abundance(counts = array([[0,0],[0,0]]))

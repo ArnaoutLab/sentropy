@@ -32,8 +32,7 @@ class DiversityWarning(Warning):
 class InvalidArgumentError(DiversityError):
     """Raised when an invalid argument is passed to a function or method.
     Examples include an unknown measure name (Set.subset_diversity),
-    weights/items of mismatched shape or with an all-zero column in
-    power_mean, and invalid backend names.
+    weights/items of mismatched shape or with an all-zero counts table, and invalid backend names.
     """
     pass
 

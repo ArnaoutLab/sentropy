@@ -298,53 +298,39 @@ def LCR(
 # ----------------------------------------------------------------------
 
 
-def _compute_srd_from_ordinarinesses(P, P_ord, Q_ord, q, atol, backend):
-    """Compute similarity-sensitive relative diversity from P abundance, P ordinariness and Q ordinariness."""
-    with errstate(divide="ignore", invalid="ignore"): #because the relative sentropy can be infinite
+def _compute_srd_from_ordinarinesses(P, P_ord, Q_ord, q, backend):
+    """Compute similarity-sensitive relative diversity from P
+    abundance, P ordinariness and Q ordinariness.
+
+    NaN is returned when every weight in P is zero (empty P
+    subcommunity): the relative diversity of an empty community is
+    undefined."""
+    with errstate(divide="ignore", invalid="ignore"):
+        #because the relative sentropy can be infinite
         ratio = P_ord / Q_ord
-    if q != 1:
-        return power_mean(
-            order=q - 1,
-            weights=P,
-            items=ratio,
-            atol=atol,
-            backend=backend,
-        )
-    return backend.prod(backend.power(ratio, P))
+    return power_mean(
+        order=q - 1,
+        weights=P,
+        items=ratio,
+        backend=backend,
+    )
 
 
-def _compute_scd_from_ordinarinesses(P, Q_ord, q, atol, backend):
-    """Compute similarity-sensitive cross-diversity from P abundance and Q ordinariness.
-    
-    Parameters
-    ----------
-    P : array-like
-        Probability distribution (abundance)
-    Q_ord : array-like
-        Similarity-weighted Q (Z @ Q)
-    q : float
-        Viewpoint parameter
-    atol : float
-        Absolute tolerance for numerical stability
-    backend : BaseBackend
-        Computation backend
-        
-    Returns
-    -------
-    float or array-like
-        Cross-entropy value
-    """
-    with errstate(divide="ignore", invalid="ignore"): #because the cross-sentropy can be infinite
-        inv_Q_ord = 1/Q_ord
-    if q != 1:
-        return power_mean(
-            order=1 - q,
-            weights=P,
-            items=inv_Q_ord,
-            atol=atol,
-            backend=backend,
-        )
-    return backend.prod(backend.power(inv_Q_ord, P))
+def _compute_scd_from_ordinarinesses(P, Q_ord, q, backend):
+    """Compute similarity-sensitive cross-diversity from P abundance
+    and Q ordinariness.
+
+    NaN is returned when every weight in P is zero (empty P
+    subcommunity)."""
+    with errstate(divide="ignore", invalid="ignore"):
+        #because the cross-sentropy can be infinite
+        inv_Q_ord = 1 / Q_ord
+    return power_mean(
+        order=1 - q,
+        weights=P,
+        items=inv_Q_ord,
+        backend=backend,
+    )
 
 def _compute_sre(
     P_abundance, Q_abundance,
@@ -357,8 +343,7 @@ def _compute_sre(
     evaluates the similarity-sensitive analogue of relative
     diversity/entropy, following https://arxiv.org/abs/1404.6520. The
     per-element ratio P_ordinariness / Q_ordinariness is aggregated as
-    a weighted power mean of order q − 1 (or, for q = 1, as
-    prod(ratio ** P)).
+    a weighted power mean of order q − 1.
 
     Parameters
     ----------
@@ -389,11 +374,13 @@ def _compute_sre(
     """
     P_set_ab = P_abundance.set_abundance
     P_norm_ab = P_abundance.normalized_subset_abundance
-    min_count = min(1 / P_set_ab.sum(), 1e-9)
+    # Column sums of Q's subset abundances: zero for an empty Q
+    # subcommunity.
+    Q_sizes = Q_abundance.subset_normalizing_constants
 
     results = {}
     if level in ("both", "overall"):
-        val = _compute_srd_from_ordinarinesses(P_set_ab, P_set_ord, Q_set_ord, q, min_count, backend)
+        val = _compute_srd_from_ordinarinesses(P_set_ab, P_set_ord, Q_set_ord, q, backend)
         results["overall"] = backend.log(val) if not eff_no else val
 
     if level in ("both", "subset"):
@@ -401,8 +388,16 @@ def _compute_sre(
         mat = backend.zeros((nP, nQ))
         for i in range(nP):
             for j in range(nQ):
+                if Q_sizes[j] == 0:
+                    # Empty Q subcommunity: the ordinariness of Q's
+                    # members is undefined, so the relative diversity
+                    # of P with respect to it is NaN — consistently,
+                    # for every q (previously q=1 gave NaN while
+                    # q=0 / q=2 raised, or returned inf).
+                    mat[i, j] = float("nan")
+                    continue
                 mat[i, j] = _compute_srd_from_ordinarinesses(
-                    P_norm_ab[:, i], P_norm_ord[:, i], Q_norm_ord[:, j], q, min_count, backend,
+                    P_norm_ab[:, i], P_norm_ord[:, i], Q_norm_ord[:, j], q, backend,
                 )
         results["subset"] = backend.log(mat) if not eff_no else mat
 
@@ -414,14 +409,22 @@ def _compute_sce(
     P_set_ord, Q_set_ord, P_norm_ord, Q_norm_ord,
     q, level, eff_no, backend,
 ):
-    """Compute similarity-sensitive cross-entropy between P and Q."""
+    """Compute similarity-sensitive cross-entropy between P and Q.
+
+    Empty subcommunities yield NaN, for every viewpoint q: NaN for a
+    row if P's subcommunity is empty (its weights are all zero), and
+    NaN for a column if Q's subcommunity is empty (its ordinariness is
+    undefined). All other entries are unaffected.
+    """
     P_set_ab = P_abundance.set_abundance
     P_norm_ab = P_abundance.normalized_subset_abundance
-    min_count = min(1 / P_set_ab.sum(), 1e-9)
+    # Column sums of Q's subset abundances: zero for an empty Q
+    # subcommunity.
+    Q_sizes = Q_abundance.subset_normalizing_constants
 
     results = {}
     if level in ("both", "overall"):
-        val = _compute_scd_from_ordinarinesses(P_set_ab, Q_set_ord, q, min_count, backend)
+        val = _compute_scd_from_ordinarinesses(P_set_ab, Q_set_ord, q, backend)
         results["overall"] = backend.log(val) if not eff_no else val
 
     if level in ("both", "subset"):
@@ -429,8 +432,16 @@ def _compute_sce(
         mat = backend.zeros((nP, nQ))
         for i in range(nP):
             for j in range(nQ):
+                if Q_sizes[j] == 0:
+                    # Empty Q subcommunity: the ordinariness of Q's
+                    # members is undefined, so the cross-entropy of
+                    # P with respect to it is NaN — consistently,
+                    # for every q (previously q=1 gave NaN while
+                    # q=0 / q=2 raised, or returned inf).
+                    mat[i, j] = float("nan")
+                    continue
                 mat[i, j] = _compute_scd_from_ordinarinesses(
-                    P_norm_ab[:, i], Q_norm_ord[:, j], q, min_count, backend,
+                    P_norm_ab[:, i], Q_norm_ord[:, j], q, backend,
                 )
         results["subset"] = backend.log(mat) if not eff_no else mat
 
@@ -731,7 +742,11 @@ def interset_ordinariness(
     Calculate the ordinariness of elements of X with respect to Y.
 
     Y_abundance is interpreted as counts and normalized so that each
-    abundance distribution sums to one.
+    abundance distribution sums to one. A distribution that sums to
+    zero (an all-zero column of Y_abundance) is left all-zero instead
+    of becoming NaN: the resulting ordinariness entries are then 0,
+    i.e. the ordinariness of X with respect to an empty reference
+    community.
 
     For each x_i in X, computes
 
@@ -761,7 +776,8 @@ def interset_ordinariness(
         (n_Y, n_distributions).
 
         For a two-dimensional array, each column is normalized
-        independently to sum to one.
+        independently to sum to one. A column summing to zero stays
+        all-zero.
 
     similarity : callable
         Function taking one row from X and one row from Y and
@@ -817,8 +833,12 @@ def interset_ordinariness(
     )
 
     # Normalize counts independently for each abundance distribution.
+    # Guard 0/0 for zero-sum distributions: a zero total is replaced
+    # by 1, so an all-zero column stays all-zero (yielding an
+    # all-zero ordinariness) instead of turning into NaNs.
     abundance_totals = backend.sum(Y_abundance_unique, axis=0)
-    Y_abundance_unique = Y_abundance_unique / abundance_totals
+    safe_totals = abundance_totals + (abundance_totals == 0)
+    Y_abundance_unique = Y_abundance_unique / safe_totals
 
     try:
         from sentropy.ray import (

@@ -255,6 +255,22 @@ def test_sre_invalidargumenterror_size_mismatch():
         counts_2, counts_1, similarity=lambda species_i, species_j: np.exp(-np.linalg.norm(species_i - species_j)), sfargs=sfargs, level="both", parallelize = False
     )
 
+def test_empty_p_subset_gives_nan_row_for_sre():
+    P = pd.DataFrame({"a": [1, 1, 1], "b": [0, 0, 0]})
+    Q = pd.DataFrame({"c": [1, 1, 1]})
+    result = sentropy(P,Q,level='subset')
+    expected = np.array([[1],[np.nan]])
+    assert np.allclose(result, expected, equal_nan=True)
+    overall_result = sentropy(P,Q)
+    assert overall_result==1.0
+
+def test_empty_q_subset_gives_nan_column_for_sre():
+    P = pd.DataFrame({"c": [1, 1, 1]})
+    Q = pd.DataFrame({"a": [1, 1, 1], "b": [0, 0, 0]})
+    result = sentropy(P,Q,level='subset')
+    expected = np.array([[1,np.nan]])
+    assert np.allclose(result, expected, equal_nan=True)
+
 def test_sce_no_similarity():
     actual_1 = sentropy(np.array([0.1,0.2,0.7]), np.array([0.5,0.25, 0.25]), measure="sce")
     expected_1 = 3.7321319661472296
@@ -274,6 +290,22 @@ def test_sce_with_similarity_from_array():
     ])
     actual = sentropy(abundance_1, abundance_2, similarity=S, measure="sce", level="class", eff_no=False)
     expected = np.array([[0.7374846 , 1.32147731], [0.57451801, 0.24724937]])
+
+def test_empty_p_subset_gives_nan_row_for_sce():
+    P = pd.DataFrame({"a": [1, 1, 1], "b": [0, 0, 0]})
+    Q = pd.DataFrame({"c": [1, 1, 1]})
+    result = sentropy(P,Q,level='subset', measure='sce')
+    expected = np.array([[3],[np.nan]])
+    assert np.allclose(result, expected, equal_nan=True)
+    overall_result = sentropy(P,Q, measure='sce')
+    assert overall_result==3.0
+
+def test_empty_q_subset_gives_nan_column_for_sce():
+    P = pd.DataFrame({"c": [1, 1, 1]})
+    Q = pd.DataFrame({"a": [1, 1, 1], "b": [0, 0, 0]})
+    result = sentropy(P,Q,level='subset', measure='sce')
+    expected = np.array([[3,np.nan]])
+    assert np.allclose(result, expected, equal_nan=True)
 
 def test_vendi_1():
     counts = np.array([[1],[2],[3]])
@@ -374,3 +406,9 @@ def test_batch_cosine_similarity_agrees_with_scalar_cosine_similarity():
     val_batch_2 = sentropy(counts, similarity=cos_batch, symmetric=False, 
         sfargs=X, measure="alpha", q=1, parallelize=False)
     assert np.allclose(val_scalar_2, val_batch_2)
+
+
+def test_nearly_empty_subset():
+    counts = np.array([[0,3e10],[0,3e10],[1,0],[1,0],[1,0]])
+    result = sentropy(counts, measure='gamma', return_dataframe=True,q=0)
+    assert np.allclose(result['gamma'].to_numpy(), 5)

@@ -2,7 +2,8 @@ from scipy.sparse import csr_matrix
 from sentropy.exceptions import InvalidArgumentError, SpectralError
 from sentropy.spectral import vendi_score
 from sentropy.sentropy import sentropy
-from numpy import array, allclose, identity, zeros, sum as np_sum, log as np_log, sqrt as np_sqrt, exp as np_exp, max as np_max, min as np_min
+from numpy import array, allclose, identity, zeros, sum as np_sum, log as np_log, \
+sqrt as np_sqrt, exp as np_exp, max as np_max, min as np_min, nan
 from numpy.linalg import eigvals
 from pandas import DataFrame
 from pandas.testing import assert_frame_equal
@@ -111,3 +112,8 @@ def test_vendi_score_torch_matches_numpy():
         rtol=1e-5,
         atol=1e-7,
     )
+
+def test_vendi_returns_nan_for_empty_subset():
+    counts = array([[1,0], [1,0], [1,0]])
+    result = sentropy(counts, measure='vendi',level='both', return_dataframe=True)
+    assert allclose(result['vendi'].to_numpy(), [3,3,nan], equal_nan=True)
