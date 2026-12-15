@@ -303,3 +303,15 @@ def test_power_mean_with_empty_subsets():
         )
     expected = array([0.81209923, nan, 0.72451461])
     assert allclose(result, expected, equal_nan=True)
+
+def test_power_mean_with_empty_subsets_single_column():
+    weights = array([0.0,0.0,0.0])
+    items = array([0.1, 0.2, 0.3])
+    result = power_mean(
+            order=0,
+            weights=weights,
+            items=items,
+            backend="numpy",
+        )
+    expected = array([nan])
+    assert allclose(result, expected, equal_nan=True)

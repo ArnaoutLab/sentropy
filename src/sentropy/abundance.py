@@ -117,16 +117,6 @@ class Abundance:
         return self._total
 
     @property
-    def min_count(self):
-        """Small nonzero value for numerical stability in power_mean."""
-        if self._min_count is None:
-            total_scalar = float(self.total)
-            self._min_count = min(
-                1.0 / (total_scalar if total_scalar != 0 else 1.0), 1e-9
-            )
-        return self._min_count
-
-    @property
     def subset_abundance(self):
         """Relative abundances: counts / total (columns sum to subset weights)."""
         if self._subset_abundance is None:
