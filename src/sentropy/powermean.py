@@ -6,7 +6,7 @@ power_mean
     Calculates weighted power means.
 """
 
-from numpy import inf as _np_inf
+from numpy import errstate, inf as _np_inf
 
 from sentropy.exceptions import InvalidArgumentError
 from sentropy.backend import get_backend
@@ -88,6 +88,10 @@ def power_mean(
         backend.power(items, order, where=weight_is_nonzero, out=result)
         backend.multiply(result, weights, where=weight_is_nonzero, out=result)
         items_sum = backend.sum(result, axis=0, where=weight_is_nonzero)
-        result = backend.power(items_sum, 1.0 / order)
+        # An all-zero (empty) column has items_sum == 0, and 0 ** (1/order)
+        # is inf for negative 1/order. That entry is overwritten with NaN
+        # by _mask_all_zero_columns below, so the warning is spurious.
+        with errstate(divide="ignore"):
+            result = backend.power(items_sum, 1.0 / order)
 
     return _mask_all_zero_columns(result, weight_is_nonzero, backend)
