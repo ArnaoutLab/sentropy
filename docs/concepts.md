@@ -29,6 +29,8 @@ common element matters. Informally, $q = 0, 1, 2, \infty$ give "counting-",
 "Shannon-", "Simpson-" and "Berger–Parker-type" sentropy. Values never rise as
 $q$ increases. Values of $q$ above 100 are treated as $\infty$.
 
+Commonly used values of the viewpoint parameter are non-negative. However, the sentropy package supports negative viewpoint parameters as well. At $q < 0$, the rarer elements are up-weighted, and at $q = -\infty$ only the rarest element matters. 
+
 ## Levels: dataset and class
 
 A dataset can be split into **classes** (also called subsets). Measures can be

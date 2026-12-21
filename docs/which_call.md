@@ -96,7 +96,7 @@ measures in one call.
 |---|---|
 | counts (`P`, `P_cls`) | 1-D `ndarray` or tensor (one class); 2-D `ndarray`, tensor, or `DataFrame` (rows = elements, columns = classes); `dict` mapping class name to a 1-D array of equal length. Counts are normalized internally, so frequencies work too. |
 | `similarity` | `None` (identity); `ndarray` or tensor; `DataFrame`; `scipy.sparse` matrix; path to a CSV/TSV file (`str`); a callable (requires `sfargs`) |
-| `q` | a number ≥ 0 (including `np.inf`), or a list of them. Values above 100 are treated as ∞. |
+| `q` | a number (including negative numbers or `np.inf`), or a list of them. Values above 100 are treated as ∞. |
 | `measure` | a name from {doc}`concepts`, or a list of names |
 | `level` | `"overall"` (default), `"subset"` (or `"class"`), `"both"` |
 
