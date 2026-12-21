@@ -12,7 +12,7 @@ out of the LCR core and consume only Abundance and Similarity.
 
 from typing import Optional, Union
 
-from numpy import ndarray, isclose, isinf
+from numpy import ndarray, isclose, isinf, finfo
 from pandas import DataFrame
 from torch import Tensor
 
@@ -60,7 +60,9 @@ def _spectral_entropy(Z, p, q: float, backend) -> float:
     Z_p = backend.multiply(Z, backend.outer(sqrt_p, sqrt_p))
     eigenvalues = backend.eigvalsh(Z_p)
 
-    probs = eigenvalues[eigenvalues > 0]
+    eps = finfo(backend.to_numpy(eigenvalues).dtype).eps
+    tol = max(eigenvalues.max(), 0) * len(eigenvalues) * eps
+    probs = eigenvalues[eigenvalues > tol]
     if len(probs) == 0:  # backend-neutral (numpy: size attr; torch: numel)
         raise SpectralError(
             "No positive eigenvalues in the abundance-weighted similarity "

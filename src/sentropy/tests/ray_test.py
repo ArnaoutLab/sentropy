@@ -577,7 +577,7 @@ def test_interset_ordinariness_uniqueness():
         backend="torch",
         device="cpu",
     )
-    expected2 = torch.Tensor(expected)
+    expected2 = torch.as_tensor(expected, dtype=result2.dtype, device=result2.device)
     assert torch.allclose(result2, expected2)
 
 def test_symmetric_similarity_function():

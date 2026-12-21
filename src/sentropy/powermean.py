@@ -84,14 +84,20 @@ def power_mean(
             where=weight_is_nonzero,
         )
     else:
+        # Factor out the dominant item so that no power exceeds 1.
+        pick = backend.amax if order > 0 else backend.amin
+        start = -_np_inf if order > 0 else _np_inf
+        scale = backend.asarray(
+            pick(items, axis=0, where=weight_is_nonzero, initial=start)
+        )
+        scale[~((scale > 0) & (scale < _np_inf))] = 1.0
+        items = items / scale
+
         result = backend.zeros(shape=items.shape)
         backend.power(items, order, where=weight_is_nonzero, out=result)
         backend.multiply(result, weights, where=weight_is_nonzero, out=result)
         items_sum = backend.sum(result, axis=0, where=weight_is_nonzero)
-        # An all-zero (empty) column has items_sum == 0, and 0 ** (1/order)
-        # is inf for negative 1/order. That entry is overwritten with NaN
-        # by _mask_all_zero_columns below, so the warning is spurious.
         with errstate(divide="ignore"):
-            result = backend.power(items_sum, 1.0 / order)
+            result = scale * backend.power(items_sum, 1.0 / order)
 
     return _mask_all_zero_columns(result, weight_is_nonzero, backend)

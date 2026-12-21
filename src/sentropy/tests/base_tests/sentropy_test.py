@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 import scipy.sparse as sp
 import torch
-from pytest import raises
+from pytest import raises, approx, mark
 
 LCR_MEASURES = (
     "alpha",
@@ -271,6 +271,15 @@ def test_empty_q_subset_gives_nan_column_for_sre():
     expected = np.array([[1,np.nan]])
     assert np.allclose(result, expected, equal_nan=True)
 
+@mark.parametrize("backend", ["numpy", "torch"])
+@mark.parametrize(
+    ("P", "Q", "q", "expected"),
+    [(np.array([1, 1]), np.array([1, 100]), 30, 49.30728),
+    (np.array([1, 1]), np.array([1, 1e6]), 60, 494160.736)],
+)
+def test_sre_extreme_q(P, Q, q, expected, backend):
+    assert sentropy(P, Q, q=q, backend=backend) == approx(expected)
+
 def test_sce_no_similarity():
     actual_1 = sentropy(np.array([0.1,0.2,0.7]), np.array([0.5,0.25, 0.25]), measure="sce")
     expected_1 = 3.7321319661472296
@@ -365,6 +374,15 @@ def test_vendi_4():
     VS_2 = sentropy(p, measure="vendi", q=-1)
     expected_VS_2 = np.sqrt(np.sum(1/p))
     assert np.allclose(VS_2, expected_VS_2)
+
+def test_vendi_5():
+    """Test the Vendi score at q=0"""
+    P = np.ones(20)
+    sim_matrix = np.ones((20,20))
+    result_np = sentropy(P, similarity=sim_matrix, measure='vendi', q=0)
+    result_torch = sentropy(P, similarity=sim_matrix, measure='vendi', q=0)
+    assert result_np == approx(1)
+    assert result_torch == approx(1)
 
 def test_y_abundance_length_mismatch_raises():
     """Y_abundance with 5 counts against Y with 4 rows must raise

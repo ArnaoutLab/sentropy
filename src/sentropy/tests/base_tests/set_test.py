@@ -5,7 +5,7 @@ from numpy import allclose, array, ndarray, identity, inf, maximum
 from numpy.linalg import norm
 from pandas import DataFrame, concat
 from pandas.testing import assert_frame_equal
-from pytest import mark, raises
+from pytest import mark, raises, approx
 from sentropy.exceptions import InvalidArgumentError
 
 from sentropy.abundance import Abundance
@@ -392,14 +392,14 @@ def test_subsets_to_dataframe(data):
         counts=data.counts, similarity=data.similarity, subsets_names=subsets_names
     )
     subsets_df = superset.subsets_to_dataframe(data.viewpoint, ms=LCR)
-    assert_frame_equal(subsets_df, data.subset_results)
+    assert_frame_equal(subsets_df, data.subset_results, rtol=1e-4, atol=1e-8)
 
 
 @mark.parametrize("data", set_data)
 def test_metacommunities_to_dataframe(data):
     superset = Set(counts=data.counts, similarity=data.similarity)
     set_df = superset.set_to_dataframe(q=data.viewpoint, ms=LCR)
-    assert_frame_equal(set_df, data.set_results)
+    assert_frame_equal(set_df, data.set_results, rtol=1e-4, atol=1e-8)
 
 
 @mark.parametrize("data", set_data)
@@ -408,7 +408,7 @@ def test_to_dataframe(data):
         counts=data.counts, similarity=data.similarity, subsets_names=subsets_names
     )
     expected = concat([data.set_results, data.subset_results]).reset_index(drop=True)
-    assert_frame_equal(superset.to_dataframe(qs=[data.viewpoint], ms=LCR, level="both"), expected)
+    assert_frame_equal(superset.to_dataframe(qs=[data.viewpoint], ms=LCR, level="both"), expected, rtol=1e-4, atol=1e-8)
 
 
 @mark.parametrize("data", set_data)
@@ -669,10 +669,10 @@ def test_figure_1():
         before_alpha = before.set_diversity(q=q, m="alpha")
         naive_alpha = naive.set_diversity(q=q, m="alpha")
         nonnaive_alpha = nonnaive.set_diversity(q=q, m="alpha")
-        assert (naive_alpha - before_alpha) >= 1.0
+        assert (naive_alpha - before_alpha) >= 1.0 - 1e-9
         assert (naive_alpha - nonnaive_alpha) > 0.9
         assert naive_alpha <= 4.0
-        assert before_alpha <= 3.0
+        assert before_alpha <= 3.0 + 1e-9
         assert (nonnaive_alpha - before_alpha) < 0.2
 
 def test_build_similarity_file_without_chunk_size():

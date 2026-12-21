@@ -511,10 +511,10 @@ class TorchBackend(BaseBackend):
         return self.torch.broadcast_to(x, shape)
 
     def zeros(self, shape):
-        return self.torch.zeros(shape, device=self.device)
+        return self.torch.zeros(shape, dtype=self.dtype, device=self.device)
 
     def empty(self, shape):
-        return self.torch.empty(shape, device=self.device)
+        return self.torch.empty(shape, dtype=self.dtype, device=self.device)
 
     def copy(self, x):
         return x.clone()
