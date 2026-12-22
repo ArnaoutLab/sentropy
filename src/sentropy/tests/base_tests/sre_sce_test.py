@@ -3,7 +3,7 @@ from sentropy.exceptions import InvalidArgumentError
 from sentropy.similarity import (
     batch_similarity,
 )
-from numpy import allclose, array, exp as np_exp, identity, maximum, nan
+from numpy import allclose, array, exp as np_exp, identity, isinf, maximum, nan
 from numpy.linalg import norm
 from pandas import DataFrame
 import torch
@@ -26,6 +26,14 @@ def test_sre_no_similarity():
     )
     assert results_viewpoint_2[0] > results_default_viewpoint[0]
 
+def test_kl_divergence_is_infinite_when_p_not_supported_by_q():
+    P = array([0.5, 0.5])
+    Q = array([1.0, 0.0])
+
+    result = sentropy(P, Q, eff_no=False)
+
+    assert isinf(result)
+    assert result > 0
 
 def test_arguments_eff_no_and_which_in_sre():
     counts_1 = array([[9 / 25], [12 / 25], [4 / 25]])
@@ -126,6 +134,15 @@ def test_sce_no_similarity():
     actual_2 = sentropy(array([0.1,0.2,0.7]), array([0.5,0.25, 0.25]), measure="sce", q=2)
     expected_2 = 3.6363636363636362
     assert allclose(actual_2, expected_2)
+
+def test_cross_entropy_is_infinite_when_p_not_supported_by_q():
+    P = array([0.5, 0.5])
+    Q = array([1.0, 0.0])
+
+    result = sentropy(P, Q, measure="sce", eff_no=False)
+
+    assert isinf(result)
+    assert result > 0
 
 def test_sce_with_similarity_from_array():
     abundance_1 = {'basket_1': [12,3,0,0], 'basket_2': [0,0,4,4]}

@@ -908,3 +908,12 @@ def test_nearly_empty_subset():
     counts = array([[0,3e10],[0,3e10],[1,0],[1,0],[1,0]])
     result = sentropy(counts, measure='gamma', return_dataframe=True,q=0)
     assert allclose(result['gamma'].to_numpy(), 5)
+
+def test_including_of_empty_subset_compatible_with_excluding():
+    P_w_empty_subset = array([[5, 0, 2, 2, 0], [3, 0, 0, 5, 0], [1, 1, 4, 10, 0]])
+    P_wout_empty_subset = array([[5, 0, 2, 2], [3, 0, 0, 5], [1, 1, 4, 10]])
+    MEASURES = ["alpha", "rho", "beta", "gamma", "normalized_alpha", "normalized_rho", "normalized_beta"]
+    result_w_empty_subset = sentropy(P_w_empty_subset, measure=MEASURES, return_dataframe=True, level='both')
+    result_wout_empty_subset = sentropy(P_wout_empty_subset, measure=MEASURES, return_dataframe=True, level='both')
+    assert_frame_equal(result_w_empty_subset.dropna().reset_index(drop=True), \
+        result_wout_empty_subset.reset_index(drop=True))
