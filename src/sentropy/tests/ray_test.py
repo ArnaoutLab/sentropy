@@ -580,6 +580,19 @@ def test_interset_ordinariness_uniqueness():
     expected2 = torch.as_tensor(expected, dtype=result2.dtype, device=result2.device)
     assert torch.allclose(result2, expected2)
 
+def test_y_abundance_length_mismatch_raises():
+    """Y_abundance with 5 counts against Y with 4 rows must raise
+    InvalidArgumentError, naming both sizes."""
+    X = np.ones((3, 2))
+    Y = np.ones((4, 2))          # 4 reference rows ...
+    w = np.ones(5)                # ... but 5 abundances
+    sim = lambda a, b: 0.5
+
+    with raises(
+        InvalidArgumentError, match=r"5 .*4 rows|4 rows.*5"
+    ):
+        interset_ordinariness(X, Y, w, sim)
+
 def test_symmetric_similarity_function():
     LCR = (
     "alpha",

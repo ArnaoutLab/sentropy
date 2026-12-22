@@ -7,7 +7,7 @@ from sentropy.backend import get_backend
 from sentropy.components import Components
 from sentropy.exceptions import ArgumentWarning
 from sentropy.similarity import SimilarityFromArray
-from sentropy.tests.base_tests.set_test import set_data
+from sentropy.tests.base_tests.lcr_test import set_data
 
 
 @mark.parametrize(

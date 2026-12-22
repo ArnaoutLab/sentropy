@@ -1,21 +1,25 @@
 """Tests for diversity.set."""
 
 from dataclasses import dataclass, field
-from numpy import allclose, array, ndarray, identity, inf, maximum
+from numpy import allclose, array, identity, inf as np_inf, log as np_log, maximum, ndarray, sum as np_sum
 from numpy.linalg import norm
+from numpy.random import default_rng
 from pandas import DataFrame, concat
 from pandas.testing import assert_frame_equal
 from pytest import mark, raises, approx
+from scipy.sparse import coo_matrix
 from sentropy.exceptions import InvalidArgumentError
 
 from sentropy.abundance import Abundance
 from sentropy.similarity import (
+    batch_similarity,
     SimilarityIdentity,
     SimilarityFromArray,
 )
-from sentropy import Set
+from sentropy import Set, sentropy
 from sentropy.set import build_similarity
 from sentropy.tests.base_tests.similarity_test import similarity_array_3by3_1
+import torch
 
 LCR = (
     "alpha",
@@ -377,7 +381,7 @@ def test_effno_argument_in_subset_diversity_2():
     assert allclose(subset_normalized_alpha, [0, 1.38629])
     assert allclose(subset_beta, [-0.69314718, -0.1732868])
     assert allclose(subset_normalized_beta, [0.91629073, 0.04985676])
-    assert allclose(subset_beta_hat, [-inf, -0.38302943])
+    assert allclose(subset_beta_hat, [-np_inf, -0.38302943])
     assert allclose(subset_rho_hat, [ 0., -1.66491302])
 
 
@@ -441,7 +445,7 @@ def test_effective_counts():
         {"A": [1, 2, 3, 4, 5], "B": [10, 5, 5, 0, 0]},
         index=["apple", "orange", "banana", "pear", "blueberry"],
     )
-    viewpoints = [0, 1, 2, 3, 4, 99, inf]
+    viewpoints = [0, 1, 2, 3, 4, 99, np_inf]
     first_df = None
     for sim in [None, SimilarityIdentity(), identity(5)]:
         m = Set(counts, sim, subsets_names=["A", "B"])
@@ -454,9 +458,9 @@ def test_effective_counts():
                 for ind in first_df.index:
                     assert df.loc[ind][col] == first_df.loc[ind][col]
         assert df.loc[("A", 0)]["normalized_alpha"] == 5.0
-        assert df.loc[("A", inf)]["normalized_alpha"] == 3.0
+        assert df.loc[("A", np_inf)]["normalized_alpha"] == 3.0
         assert df.loc[("B", 0)]["normalized_alpha"] == 3.0
-        assert df.loc[("B", inf)]["normalized_alpha"] == 2.0
+        assert df.loc[("B", np_inf)]["normalized_alpha"] == 2.0
         for subset in ["A", "B"]:
             for i in range(1, len(viewpoints)):
                 assert (
@@ -506,7 +510,7 @@ def test_symmetric_similarity_function():
 
     )
 
-    assert set1.to_dataframe(qs=[0, 1, inf], ms=LCR).equals(set2.to_dataframe(qs=[0, 1, inf], ms=LCR))
+    assert set1.to_dataframe(qs=[0, 1, np_inf], ms=LCR).equals(set2.to_dataframe(qs=[0, 1, np_inf], ms=LCR))
 
 
 def test_property1():
@@ -530,7 +534,7 @@ def test_property1():
     )
 
     num_species = communities.shape[0]
-    viewpoints = [0, 1, 2, 4, 88, inf]
+    viewpoints = [0, 1, 2, 4, 88, np_inf]
     measures = [
         "alpha",
         "rho",
@@ -595,7 +599,7 @@ def test_property2(tmp_path):
     )
 
     counts = DataFrame({"Community 2b": [1, 1, 1, 1, 1, 1, 1, 1, 0]}, index=labels_2b)
-    viewpoints = [0, 1, 2, 3, 4, 5, inf]
+    viewpoints = [0, 1, 2, 3, 4, 5, np_inf]
     superset = Set(counts, similarity=S_2b_df)
     df1 = superset.to_dataframe(qs=viewpoints, ms=LCR).set_index(["level", "viewpoint"])
     counts = counts[counts["Community 2b"] > 0]
@@ -627,7 +631,7 @@ def test_property3():
     counts = DataFrame(
         {"A": [3, 2, 4, 0], "B": [0, 4, 0, 5], "C": [1, 1, 1, 1]}, index=labels
     )
-    viewpoints = [0, 1, 2, 3, 4, 5, 90, inf]
+    viewpoints = [0, 1, 2, 3, 4, 5, 90, np_inf]
     measures = [
         "alpha",
         "rho",
@@ -665,7 +669,7 @@ def test_figure_1():
     before = Set(before_counts, before_sim)
     naive = Set(naive_counts, naive_sim)
     nonnaive = Set(nonnaive_counts, nonnaive_sim)
-    for q in [0, 1, 2, 3, 4, 5, inf]:
+    for q in [0, 1, 2, 3, 4, 5, np_inf]:
         before_alpha = before.set_diversity(q=q, m="alpha")
         naive_alpha = naive.set_diversity(q=q, m="alpha")
         nonnaive_alpha = nonnaive.set_diversity(q=q, m="alpha")
@@ -726,3 +730,181 @@ def test_subsets_to_dataframe_torch():
 
     assert result.shape[0] == 2
     assert "alpha" in result.columns
+
+def test_single_output():
+    P = array([0.7, 0.3])
+    D1 = sentropy(P)
+    assert allclose(D1, 1.84202)
+    H1 = sentropy(P, eff_no=False)
+    assert allclose(H1, np_log(D1))
+
+def test_abundance_as_dict():
+    # a dataset with two classes, "apples" and "oranges"
+    C1 = array([5, 3, 0, 0])  # apples; e.g. 5 McIntosh and 3 gala
+    C2 = array([0, 0, 6, 2])  # oranges; e.g. 6 navel and 2 cara cara
+    P = {"apples": C1, "oranges": C2}  # package the classes as P
+    S = array(
+        [  # similarities of all elements, including between classes
+            [
+                1.0,
+                0.8,
+                0.2,
+                0.1,
+            ],  #    note here the non-zero similarity between apples and oranges
+            [0.8, 1.0, 0.1, 0.3],
+            [0.2, 0.1, 1.0, 0.9],
+            [0.1, 0.3, 0.9, 1.0],
+        ]
+    )
+
+    D1Z = sentropy(P, similarity=S, measure="normalized_rho", level="both")
+    R1 = D1Z(which="apples")  # note, q=1. is the default
+    R2 = D1Z(which="oranges")
+    R3 = D1Z(which="overall")
+    assert allclose(R1, 0.59125)
+    assert allclose(R2, 0.58613)
+    assert allclose(R3, 0.58868)
+    D1Z = sentropy(
+        P, similarity=S, level="overall", q=[0, 1, np_inf], measure="normalized_rho"
+    )
+    R4 = D1Z(q=1)
+    assert allclose(R4, R3)
+    D1Z = sentropy(
+        P, similarity=S, level="subset", q=[0, 1, np_inf], measure="normalized_rho"
+    )
+    R5 = D1Z(q=1, which="oranges", measure="normalized_rho")
+    assert allclose(R5, R2)
+
+def test_inequalities():
+    # Check most inequalities in Table S2.1 of Reeve's paper "how to partition diversity" https://arxiv.org/pdf/1404.6520.
+
+    counts = array([[1, 0], [0, 1], [1, 1], [2, 3]])
+    similarity = array(
+        [[1, 0.5, 0, 0], [0.5, 1, 0, 0], [0, 0, 1, 0.1], [0, 0, 0.1, 1]]
+    )
+    N, S = counts.shape[1], counts.shape[0]
+    weights = np_sum(counts, axis=0).astype(float)
+    weights /= np_sum(weights)
+    diversity_indices = sentropy(
+        counts, q=[1], measure=LCR, similarity=similarity, level="both"
+    ).raw_dict
+
+    assert 1 <= diversity_indices["overall_alpha_q=1"] <= N * S
+    assert (1 / weights <= diversity_indices["subset_alpha_q=1"]).all() & (
+        diversity_indices["subset_alpha_q=1"] <= S / weights
+    ).all()
+    assert (1 <= diversity_indices["subset_normalized_alpha_q=1"]).all() & (
+        diversity_indices["subset_normalized_alpha_q=1"] < S
+    ).all()
+    assert (1 <= diversity_indices["overall_normalized_alpha_q=1"]) & (
+        diversity_indices["overall_normalized_alpha_q=1"] < S
+    )
+    assert (1 <= diversity_indices["subset_rho_q=1"]).all()
+    assert 1 <= diversity_indices["overall_rho_q=1"]
+    assert (diversity_indices["subset_beta_q=1"] <= 1).all()
+    assert 0 < diversity_indices["overall_beta_q=1"] <= 1
+    assert (weights <= diversity_indices["subset_normalized_rho_q=1"]).all()
+    assert 0 <= diversity_indices["overall_normalized_rho_q=1"]
+    assert (diversity_indices["subset_normalized_beta_q=1"] <= 1 / weights).all()
+    assert diversity_indices["overall_normalized_beta_q=1"] <= N
+    assert (1 <= diversity_indices["subset_gamma_q=1"]).all() & (
+        diversity_indices["subset_gamma_q=1"] <= S / weights
+    ).all()
+    assert 1 <= diversity_indices["overall_gamma_q=1"] <= S
+    assert (
+        diversity_indices["subset_gamma_q=1"] <= diversity_indices["subset_alpha_q=1"]
+    ).all()
+    assert (
+        diversity_indices["overall_gamma_q=1"] <= diversity_indices["overall_alpha_q=1"]
+    )
+
+def test_return_dataframe():
+    # Check the inequalities in Table S2.1 of Reeve's paper that hold in the naive type model (the ones marked with asterisks)
+    counts = array([[1, 3], [3, 1], [1, 1], [2, 3]])
+    N, S = counts.shape[1], counts.shape[0]
+    weights = np_sum(counts, axis=0).astype(float)
+    weights /= np_sum(weights)
+    df = sentropy(counts, q=[1], measure=LCR, return_dataframe=True, level="both")
+
+    assert (df["rho"][1:].to_numpy() <= 1 / weights).all()
+    assert df["rho"][0] <= N
+    assert (weights <= df["beta"][1:].to_numpy()).all()
+    assert (df["normalized_rho"][1:] <= 1).all()
+    assert df["normalized_rho"][0] <= 1
+    assert (1 <= df["normalized_beta"][1:]).all()
+    assert 1 <= df["normalized_beta"][0]
+    assert df["alpha"][0] <= N * df["gamma"][0]
+    assert df["normalized_alpha"][0] <= df["gamma"][0]
+
+def test_torch_backend():
+    # a dataset with two classes, "apples" and "oranges"
+    P1 = array([12, 3, 0, 0])                  # apples; e.g. 12 Granny Smith and 3 McIntosh (but no oranges)
+    P2 = array([0,  0, 4, 4])                  # oranges; e.g. 4 navel and 4 cara cara (but no apples) 
+    P  = {"apples": P1, "oranges": P2}            # package the classes as P
+    S = array([                                # similarities of all elements, regardless of class
+      [1.,  0.7, 0.0, 0.0],                       #    note here the non-zero similarity between apples and oranges
+      [0.7, 1.,  0.1, 0.3],
+      [0.0, 0.1, 1.,  0.9],
+      [0.0, 0.3, 0.9, 1. ],
+      ])
+    D1Z = sentropy(P, similarity=S,
+                   level="subset",                # level="class" is identical; an alias/synonym
+                   measure="normalized_rho", backend="torch")
+    R1 = D1Z(which="apples")                      # note, no need to pass a measure or a viewpoint
+    R2 = D1Z(which="oranges")                     # because D1Z only computed 1 measure and 1 viewpoint anyway
+
+    assert torch.allclose(R1, torch.tensor([0.6695], dtype=R1.dtype), rtol=1e-3, atol=1e-4)
+    assert torch.allclose(R2, torch.tensor([0.3750], dtype=R2.dtype), rtol=1e-3, atol=1e-4)
+
+def test_sparse_similarity():
+    P = array([12, 3, 1, 1])
+    S = array([[1,0.7,0,0],[0.7,1,0,0],[0,0,1,0.9],[0,0,0.9,1]])
+    # Three arrays for COO format
+    row_idx = [0, 0, 1, 1, 2, 2, 3, 3]      # row positions
+    col_idx = [0, 1, 0, 1, 2, 3, 2, 3]      # column positions  
+    data    = [1.0, 0.7, 0.7, 1.0, 1.0, 0.9, 0.9, 1.0]  # the actual values
+
+    # Build COO matrix, then convert to CSR
+    S_coo = coo_matrix((data, (row_idx, col_idx)), shape=(4, 4))
+    S_csr = S_coo.tocsr()  # Convert to CSR for efficient row slicing/multiplication
+
+    answer1 = sentropy(P, similarity=S)
+    answer2 = sentropy(P, similarity=S_coo)
+    answer3 = sentropy(P, similarity=S_csr)
+
+    assert allclose(answer1, answer2)
+    assert allclose(answer2, answer3)
+
+def test_batch_cosine_similarity_agrees_with_scalar_cosine_similarity():
+    rng = default_rng(0)
+    n, d = 300, 16
+    counts = rng.integers(1, 50, size=(n, 1))
+    X = rng.uniform(0.1, 5.0, size=(n, d))   # nonneg features → cosine ∈ [0, 1]
+
+    def cos_scalar(a, b):                               # scalar cosine similarity
+        na, nb = norm(a), norm(b)
+        return float(a @ b / (na * nb)) if na and nb else 0.0
+
+    @batch_similarity
+    def cos_batch(A, B):                                # rows of A x rows of B
+        A = A / norm(A, axis=1, keepdims=True)
+        B = B / norm(B, axis=1, keepdims=True)
+        return A @ B.T
+
+    val_scalar = sentropy(counts, similarity=cos_scalar, symmetric=True, 
+        sfargs=X, measure="alpha", q=1, parallelize=False)
+    val_batch = sentropy(counts, similarity=cos_batch, symmetric=True, 
+        sfargs=X, measure="alpha", q=1, parallelize=False)
+    assert allclose(val_scalar, val_batch)
+
+    val_scalar_2 = sentropy(counts, similarity=cos_scalar, symmetric=False, 
+        sfargs=X, measure="alpha", q=1, parallelize=False)
+    val_batch_2 = sentropy(counts, similarity=cos_batch, symmetric=False, 
+        sfargs=X, measure="alpha", q=1, parallelize=False)
+    assert allclose(val_scalar_2, val_batch_2)
+
+
+def test_nearly_empty_subset():
+    counts = array([[0,3e10],[0,3e10],[1,0],[1,0],[1,0]])
+    result = sentropy(counts, measure='gamma', return_dataframe=True,q=0)
+    assert allclose(result['gamma'].to_numpy(), 5)
