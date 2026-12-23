@@ -65,7 +65,7 @@ def main(args):
                 )
 
         counts = read_csv(
-            args.input_filepath[0], sep=None, engine="python", dtype=int64
+            args.input_filepath[0], sep=None, engine="python", dtype=float
         )
 
         if "vendi" in measures and args.similarity is not None:
@@ -128,10 +128,10 @@ def main(args):
             measure = measures[0]
 
         counts_a = read_csv(
-            args.input_filepath[0], sep=None, engine="python", dtype=int64
+            args.input_filepath[0], sep=None, engine="python", dtype=float
         )
         counts_b = read_csv(
-            args.input_filepath[1], sep=None, engine="python", dtype=int64
+            args.input_filepath[1], sep=None, engine="python", dtype=float
         )
 
         result = sentropy(

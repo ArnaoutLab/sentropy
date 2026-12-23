@@ -490,6 +490,36 @@ def test_arguments_symmetric_and_parallelize():
     assert results_1.equals(results_3)
     assert results_1.equals(results_4)
 
+def test_sfargs_can_be_dataframe_with_index():
+    counts = np.array([[1, 1], [1, 0], [0, 1]])
+    def similarity_function(species_i, species_j):
+        return 1 / (1 + np.linalg.norm(species_i - species_j))
+    sfargs_arr = np.array([[1, 2], [3, 4], [5, 6]])
+    sfargs_df = pd.DataFrame({'subset1': [1,3,5], 'subset2': [2,4,6]}, index=[0,1,2])
+
+    result_1 = sentropy(
+        counts,
+        q=[1],
+        similarity=similarity_function,
+        sfargs=sfargs_arr,
+        chunk_size=10,
+        symmetric=True,
+        return_dataframe=True,
+    )
+
+    result_2 = sentropy(
+        counts,
+        q=[1],
+        similarity=similarity_function,
+        sfargs=sfargs_df,
+        chunk_size=10,
+        symmetric=True,
+        return_dataframe=True,
+    )
+
+    assert result_1.equals(result_2)
+
+
 def test_sre_with_similarity_from_function():
     sfargs = np.array([[1, 2], [3, 4], [5, 6]])
     counts_1 = pd.DataFrame({"community_1": [1, 1, 0], "community_2": [1, 0, 1]})

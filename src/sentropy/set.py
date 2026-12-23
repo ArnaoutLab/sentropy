@@ -56,6 +56,8 @@ def build_similarity(
     elif callable(similarity):
         if X is None:
             raise ValueError("X cannot be None when similarity is a callable.")
+        if isinstance(X, DataFrame):
+            X = X.to_numpy()
         if chunk_size is None: 
             raise ValueError("chunk_size cannot be None when similarity is a callable.")
         if symmetric:
