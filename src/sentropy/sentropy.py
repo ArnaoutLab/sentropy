@@ -547,7 +547,7 @@ def sentropy_two_abundances(
     if P_species is not None and Q_species is not None and P_species != Q_species:
         _check_labels_agree(P_species, Q_species,
                             "species of P", "species of Q") 
-    sim.validate_species(P.shape[0], P_species)
+    sim.validate_species(P.shape[0], P_species if P_species is not None else Q_species)
 
     (P_set_ord, P_subset_ord, P_norm_ord), (Q_set_ord, Q_subset_ord, Q_norm_ord) = (
         joint_ordinariness(P_ab, Q_ab, sim)

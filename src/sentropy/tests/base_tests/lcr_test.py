@@ -939,3 +939,11 @@ def test_raises_when_species_labels_disagree(index, columns):
     )
     with raises(InvalidArgumentError):
         sentropy(counts, similarity=sim_matrix)
+
+def test_similarity_rom_file_with_index_column_gives_correct_result(tmp_path):
+    counts = DataFrame({'community': [1, 15, 20]}, index=['cat', 'dog', 'bird'])
+    labeled_Z = DataFrame([[1, 0.1, 0.1],[0.1, 1, 0.1],[0.1, 0.1, 1]], columns=['cat', 'dog', 'bird'], index=['cat', 'dog', 'bird'])
+    labeled_Z.to_csv(tmp_path / 'labeled_Z.csv')
+    result1 = sentropy(counts, similarity=labeled_Z, return_dataframe=True)
+    result2 = sentropy(counts, similarity=str(tmp_path / "labeled_Z.csv"), return_dataframe=True)
+    assert_frame_equal (result1, result2)

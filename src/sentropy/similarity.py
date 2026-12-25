@@ -6,6 +6,7 @@ from abc import ABC, abstractmethod
 from typing import Callable, Union, Tuple
 from pathlib import Path
 from pandas import DataFrame, Index, RangeIndex, read_csv
+from pandas.api.types import is_numeric_dtype
 
 # from scipy.sparse import spmatrix, issparse  # type: ignore[import]
 from sentropy.backend import get_backend
@@ -45,6 +46,15 @@ def _check_labels_match(labels, species_names, what: str) -> None:
         f"The {what} do not match the species (rows) of the counts. "
         f"Missing: {missing}; not in the counts: {extra}."
     )
+
+
+def _has_label_column(path) -> bool:
+    """True if the first column of a csv/tsv file holds species names:
+    its header is blank, or its values are not numbers."""
+    head = read_csv(path, nrows=5, sep=None, engine="python")
+    name = str(head.columns[0])
+    return (name == "" or name.startswith("Unnamed:")
+            or not is_numeric_dtype(head.iloc[:, 0]))
 
 def batch_similarity(func: Callable) -> Callable:
     """Tag `func` as vectorizable over pairs of rows.
@@ -403,17 +413,18 @@ class SimilarityFromFile(Similarity):
         super().__init__(similarities_out=similarities_out, backend=backend)
         self.path = Path(similarity_file_path)
         self.chunk_size = chunk_size
-        first = read_csv(self.path, nrows=0, sep=None, engine="python").columns[0]
-        self.has_label_column = (first == "" or 
-            (isinstance(first, str) and first.startswith("Unnamed:")))
+        self.has_label_column = _has_label_column(self.path)
 
     def validate_species(self, n_species, species_names=None):
         header = read_csv(self.path, nrows=0, sep=None, engine="python")
         data_columns = header.columns[1:] if self.has_label_column else header.columns
         n_cols = len(data_columns)
 
-        first_col = read_csv(self.path, sep=None, engine="python",
-                             usecols=[0], index_col=0).index
+        first_col = []
+        with read_csv(self.path, sep=None, engine="python", usecols=[0],
+                      index_col=0, chunksize=self.chunk_size) as chunks:
+            for chunk in chunks:
+                first_col.extend(chunk.index)
         n_rows = len(first_col)
 
         if n_rows != n_species or n_cols != n_species:
@@ -447,11 +458,10 @@ class SimilarityFromFile(Similarity):
             chunksize=self.chunk_size,
             sep=None,
             engine="python",
-            dtype=float,
             index_col=0 if self.has_label_column else None,
         ) as similarity_matrix_chunks:
             for chunk in similarity_matrix_chunks:
-                chunk_as_numpy = chunk.to_numpy()
+                chunk_as_numpy = chunk.to_numpy(dtype=float)
                 chunk_backend = self.backend.asarray(chunk_as_numpy)
                 end = i + chunk.shape[0]
 

@@ -3,11 +3,12 @@
 from argparse import Namespace
 
 from numpy import inf, allclose, array
-from pandas import read_csv
+from pandas import DataFrame, read_csv
 from pytest import fixture, mark, raises
 from pathlib import Path
 
 from sentropy.__main__ import main
+from sentropy.exceptions import InvalidArgumentError
 from sentropy.parameters import configure_arguments
 import pickle
 
@@ -290,4 +291,14 @@ def test_main_rejects_no_counts():
     argv = ["-i", "a.csv", "b.csv", "c.csv"]
     args = configure_arguments().parse_args(argv)
     with raises(SystemExit, match="Expected exactly one or two input files"):
+        main(args)
+
+def test_main_validates_species_names(tmp_path):
+    Z = DataFrame([[1, 0.1, 0.1],[0.1, 1, 0.1],[0.1, 0.1, 1]], columns = ['cat', 'dog', 'bird'], index=['cat', 'bird', 'dog'])
+    counts = DataFrame({'community': [1,15,20]}, index=['cat', 'dog', 'bird'])
+    Z.to_csv(tmp_path / "similarity.csv")
+    counts.to_csv(tmp_path / "counts.csv")
+    with raises(InvalidArgumentError):
+        argv = ["-i", str(tmp_path/"counts.csv"), "-similarity", str(tmp_path/"similarity.csv")]
+        args = configure_arguments().parse_args(argv)
         main(args)
