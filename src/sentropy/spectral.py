@@ -35,8 +35,6 @@ def _dense_similarity(similarity, n: int, backend) -> ndarray:
         return sim
     elif isinstance(similarity, SimilarityIdentity):
         return backend.identity(n)
-    else:
-        raise SpectralError("Invalid similarity type.")
 
 
 def _spectral_entropy(Z, p, q: float, backend) -> float:

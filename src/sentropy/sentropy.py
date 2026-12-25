@@ -268,9 +268,9 @@ def LCR(
         Otherwise; index results with the ``(which, q, measure)``
         call syntax of `SentropyResult`.
     """
-
-    counts, subsets_names = _normalize_counts(counts)
+    
     species_names = extract_species_names(counts)
+    counts, subsets_names = _normalize_counts(counts)
     qs = atleast_1d(qs)
     ms = atleast_1d(ms)
 

@@ -912,6 +912,26 @@ def test_file_check_n_species_column_mismatch(tmp_path):
     assert "3" in str(excinfo.value)   # species requested
     assert str(file_path) in str(excinfo.value)
 
+@mark.parametrize(
+    "file_name, similarity_matrix, columns, index, write_index",
+    [
+        ("similarity.csv", [[1.0, 0.5], [0.5, 1.0]], ["cat", "dog"], None, False),
+        ("similarity2.csv", [[1.0, 0.5], [0.5, 1.0]], ["cat", "bird"], ["cat", "dog"], True),
+        ("similarity3.csv", [[1.0, 0.5], [0.5, 1.0], [0.5, 0.5]], ["cat", "bird"], ["cat", "dog", "bird"], True),
+    ],
+)
+def test_file_check_same_species_names_as_counts(
+    tmp_path, file_name, similarity_matrix, columns, index, write_index
+):
+    file_path = tmp_path / file_name
+    DataFrame(
+        similarity_matrix, columns=columns, index=index
+    ).to_csv(file_path, index=write_index)
+
+    sim = SimilarityFromFile(str(file_path), chunk_size=10)
+    with raises(InvalidArgumentError):
+        sim.check_n_species(2, ["cat", "bird"])
+
 def test_similarity_file_with_too_few_rows(tmp_path):
     path = tmp_path / "similarity.csv"
     n_species = 20

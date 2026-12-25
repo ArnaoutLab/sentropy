@@ -917,3 +917,25 @@ def test_including_of_empty_subset_compatible_with_excluding():
     result_wout_empty_subset = sentropy(P_wout_empty_subset, measure=MEASURES, return_dataframe=True, level='both')
     assert_frame_equal(result_w_empty_subset.dropna().reset_index(drop=True), \
         result_wout_empty_subset.reset_index(drop=True))
+
+@mark.parametrize(
+    "index, columns",
+    [
+        (['cat', 'dog', 'fish'], ['cat', 'dog', 'fish']),
+        (None, ['cat', 'dog', 'fish']),
+        (['dog', 'cat', 'bird'], ['dog', 'cat', 'bird']),
+        (['cat', 'dog', 'bird'], ['cat', 'fish', 'bird'])
+    ]
+)
+def test_raises_when_species_labels_disagree(index, columns):
+    counts = DataFrame(
+        {'subset1': [1, 2, 3], 'subset2': [4, 5, 6]},
+        index=['cat', 'dog', 'bird'],
+    )
+    sim_matrix = DataFrame(
+        [[1, 0.1, 0.1], [0.1, 1, 0.1], [0.1, 0.1, 1]],
+        index=index,
+        columns=columns,
+    )
+    with raises(InvalidArgumentError):
+        sentropy(counts, similarity=sim_matrix)

@@ -18,23 +18,6 @@ def _is_default_index(index) -> bool:
     """True for a pandas default RangeIndex, which carries no species names."""
     return isinstance(index, RangeIndex) and index.start == 0 and index.step == 1
 
-def _check_labels_match(labels, species_names, what: str) -> None:
-    """Raise unless `labels` equals `species_names`, in the same order."""
-    labels, names = list(labels), list(species_names)
-    if labels == names:
-        return
-    if len(labels) == len(names) and set(labels) == set(names):
-        raise InvalidArgumentError(
-            f"The {what} list the same species as the counts but in a different "
-            f"order. Expected the counts' order {names[:5]}..., got {labels[:5]}...."
-        )
-    missing = [s for s in names if s not in set(labels)]
-    extra = [s for s in labels if s not in set(names)]
-    raise InvalidArgumentError(
-        f"The {what} do not match the species (rows) of the counts. "
-        f"Missing from the {what}: {missing}; not in the counts: {extra}."
-    )
-
 def _check_labels_agree(labels, reference, what: str, reference_what: str) -> None:
     if list(labels) == list(reference):
         return
@@ -45,6 +28,22 @@ def _check_labels_agree(labels, reference, what: str, reference_what: str) -> No
         )
     raise InvalidArgumentError(
         f"The {what} and the {reference_what} do not list the same species."
+    )
+
+def _check_labels_match(labels, species_names, what: str) -> None:
+    """Raise unless `labels` equals `species_names`, in the same order."""
+    labels, names = list(labels), list(species_names)
+    if labels == names:
+        return
+    if len(labels) == len(names) and set(labels) == set(names):
+        raise InvalidArgumentError(
+            f"The {what} list the same species as the counts but in a different order."
+        )
+    missing = [s for s in names if s not in set(labels)]
+    extra = [s for s in labels if s not in set(names)]
+    raise InvalidArgumentError(
+        f"The {what} do not match the species (rows) of the counts. "
+        f"Missing: {missing}; not in the counts: {extra}."
     )
 
 def batch_similarity(func: Callable) -> Callable:
@@ -429,13 +428,6 @@ class SimilarityFromFile(Similarity):
             if species_names is not None and not _is_default_index(first_col):
                 _check_labels_match(first_col, species_names,
                                     "row labels of the similarity file")
-        n_rows = len(first_col)
-        if n_rows != n_species:
-            raise InvalidArgumentError(
-                f"The similarity file '{self.path}' has {n_rows} data rows but the "
-                f"counts have {n_species} species (rows); it must be a square "
-                f"n_species x n_species matrix."
-            )
 
 
     def weighted_abundances(self, relative_abundance):
