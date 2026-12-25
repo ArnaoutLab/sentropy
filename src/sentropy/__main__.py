@@ -33,10 +33,10 @@ def _read_table(path):
     """Read a csv/tsv file, using a species-name column, if any, as the index."""
     options = {"sep": None, "engine": "python"}
     if _has_label_column(path):
-        first = read_csv(path, nrows=0, **options).columns[0]
-        # Keep names as strings, so that they match file headers.
-        df = read_csv(path, dtype={first: str}, **options)
-        return df.set_index(df.columns[0]).astype(float)
+        names = read_csv(path, usecols=[0], dtype=str,
+                         keep_default_na=False, **options).iloc[:, 0]
+        df = read_csv(path, **options).iloc[:, 1:].astype(float)
+        return df.set_axis(names.to_list(), axis=0)
     return read_csv(path, dtype=float, **options)
 
 

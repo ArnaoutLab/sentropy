@@ -422,9 +422,10 @@ class SimilarityFromFile(Similarity):
 
         first_col = []
         with read_csv(self.path, sep=None, engine="python", usecols=[0],
-                      index_col=0, chunksize=self.chunk_size) as chunks:
+                      dtype=str, keep_default_na=False,
+                      chunksize=self.chunk_size) as chunks:
             for chunk in chunks:
-                first_col.extend(chunk.index)
+                first_col.extend(chunk.iloc[:, 0])
         n_rows = len(first_col)
 
         if n_rows != n_species or n_cols != n_species:
