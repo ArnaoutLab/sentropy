@@ -103,8 +103,8 @@ def test_sre_invalidargumenterror_size_mismatch():
     )
 
 def test_empty_p_subset_gives_nan_row_for_sre():
-    P = DataFrame({"a": [1, 1, 1], "b": [0, 0, 0]})
-    Q = DataFrame({"c": [1, 1, 1]})
+    P = DataFrame({"a": [1, 1, 1], "b": [0, 0, 0]}, index=["cat", "dog", "bird"])
+    Q = DataFrame({"c": [1, 1, 1]}, index = ["cat", "dog", "bird"])
     result = sentropy(P,Q,level='subset')
     expected = array([[1],[nan]])
     assert allclose(result, expected, equal_nan=True)
@@ -126,6 +126,12 @@ def test_empty_q_subset_gives_nan_column_for_sre():
 )
 def test_sre_extreme_q(P, Q, q, expected, backend):
     assert sentropy(P, Q, q=q, backend=backend) == approx(expected)
+
+def test_sre_raises_when_species_labels_disagree():
+    P = DataFrame({"a": [1, 1, 1], "b": [2, 3, 4]}, index=["cat", "dog", "bird"])
+    Q = DataFrame({"c": [1, 1, 1]}, index = ["dog", "cat", "bird"])
+    with raises(InvalidArgumentError):
+        sentropy(P, Q)
 
 def test_sce_no_similarity():
     actual_1 = sentropy(array([0.1,0.2,0.7]), array([0.5,0.25, 0.25]), measure="sce")

@@ -110,7 +110,7 @@ def test_vendi_spectralerror():
 def test_vendi_spectralerror_size_mismatch():
     P = array([20, 1, 1])
     Z = identity(4)
-    with raises(SpectralError):
+    with raises(InvalidArgumentError):
         sentropy(P, similarity=Z, measure='vendi')
 
 def test_vendi_no_positive_eigenvalues():

@@ -23,10 +23,21 @@ from sentropy.parameters import (
     ONE_INPUT_MEASURES,
     TWO_INPUT_MEASURES,
 )
+from sentropy.similarity import _has_label_column
 
 # Ensure warnings are handled properly.
 captureWarnings(True)
 getLogger("py.warnings").addHandler(LOG_HANDLER)
+
+def _read_table(path):
+    """Read a csv/tsv file, using a species-name column, if any, as the index."""
+    options = {"sep": None, "engine": "python"}
+    if _has_label_column(path):
+        names = read_csv(path, usecols=[0], dtype=str,
+                         keep_default_na=False, **options).iloc[:, 0]
+        df = read_csv(path, **options).iloc[:, 1:].astype(float)
+        return df.set_axis(names.to_list(), axis=0)
+    return read_csv(path, dtype=float, **options)
 
 
 def main(args):
@@ -64,15 +75,13 @@ def main(args):
                     "measures in a single call."
                 )
 
-        counts = read_csv(
-            args.input_filepath[0], sep=None, engine="python", dtype=float
-        )
+        counts = _read_table(args.input_filepath[0])
 
         if "vendi" in measures and args.similarity is not None:
             # Vendi scores require the FULL similarity matrix for the
             # eigendecomposition, so materialize the similarity file into a
             # DataFrame instead of streaming it via a filepath.
-            similarity = read_csv(args.similarity, sep=None, engine="python")
+            similarity = _read_table(args.similarity)
             if similarity.shape[0] != similarity.shape[1]:
                 raise SystemExit(
                     f"Similarity file '{args.similarity}' does not contain a "
@@ -127,12 +136,8 @@ def main(args):
                 )
             measure = measures[0]
 
-        counts_a = read_csv(
-            args.input_filepath[0], sep=None, engine="python", dtype=float
-        )
-        counts_b = read_csv(
-            args.input_filepath[1], sep=None, engine="python", dtype=float
-        )
+        counts_a = _read_table(args.input_filepath[0])
+        counts_b = _read_table(args.input_filepath[1])
 
         result = sentropy(
             counts_a,

@@ -128,6 +128,8 @@ def configure_arguments():
             "corresponding to each column, and column and row ordering "
             "must be the same. If omitted, the identity similarity is "
             "used (i.e., ordinary, frequency-only diversity)."
+            "Header names / row labels, when present, must match"
+            "the counts' species names in order."
         ),
     )
     parser.add_argument(

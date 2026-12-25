@@ -871,7 +871,7 @@ def test_raise_error_wrong_size_similarity_matrix():
     with raises(InvalidArgumentError, match=r"20 species \(rows\); got a 19x19 matrix"):
         sentropy(c, similarity=identity(19)) 
 
-def test_symmetric_function_check_n_species_mismatch():
+def test_symmetric_function_n_species_mismatch():
     """check_n_species raises when X has a different number of rows
     than the species count of the counts."""
     # 3 species in the counts, but X has only 2 feature rows.
@@ -885,15 +885,15 @@ def test_symmetric_function_check_n_species_mismatch():
     )
 
     # Exact match passes.
-    sim.check_n_species(2)
+    sim.validate_species(2)
 
     # Mismatched species count raises.
     with raises(InvalidArgumentError) as excinfo:
-        sim.check_n_species(3)
+        sim.validate_species(3)
     assert "2" in str(excinfo.value)   # rows in X
     assert "3" in str(excinfo.value)   # species requested
 
-def test_file_check_n_species_column_mismatch(tmp_path):
+def test_file_n_species_column_mismatch(tmp_path):
     """check_n_species raises when the csv header declares a different
     number of columns than the species count of the counts."""
     # A 2x2 similarity matrix written with a 2-column header.
@@ -903,14 +903,34 @@ def test_file_check_n_species_column_mismatch(tmp_path):
     sim = SimilarityFromFile(str(file_path), chunk_size=10)
 
     # Exact match passes.
-    sim.check_n_species(2)
+    sim.validate_species(2)
 
     # Counts have 3 species but the file has only 2 columns.
     with raises(InvalidArgumentError) as excinfo:
-        sim.check_n_species(3)
+        sim.validate_species(3)
     assert "2" in str(excinfo.value)   # columns in the file
     assert "3" in str(excinfo.value)   # species requested
     assert str(file_path) in str(excinfo.value)
+
+@mark.parametrize(
+    "file_name, similarity_matrix, columns, index, write_index",
+    [
+        ("similarity.csv", [[1.0, 0.5], [0.5, 1.0]], ["cat", "dog"], None, False),
+        ("similarity2.csv", [[1.0, 0.5], [0.5, 1.0]], ["cat", "bird"], ["cat", "dog"], True),
+        ("similarity3.csv", [[1.0, 0.5], [0.5, 1.0], [0.5, 0.5]], ["cat", "bird"], ["cat", "dog", "bird"], True),
+    ],
+)
+def test_file_check_same_species_names_as_counts(
+    tmp_path, file_name, similarity_matrix, columns, index, write_index
+):
+    file_path = tmp_path / file_name
+    DataFrame(
+        similarity_matrix, columns=columns, index=index
+    ).to_csv(file_path, index=write_index)
+
+    sim = SimilarityFromFile(str(file_path), chunk_size=10)
+    with raises(InvalidArgumentError):
+        sim.validate_species(2, ["cat", "bird"])
 
 def test_similarity_file_with_too_few_rows(tmp_path):
     path = tmp_path / "similarity.csv"
@@ -923,10 +943,9 @@ def test_similarity_file_with_too_few_rows(tmp_path):
     ).to_csv(path, index=False)
 
     similarity = SimilarityFromFile(path, chunk_size=10)
-    abundance = ones((n_species, 1))
 
-    with raises(InvalidArgumentError, match="19 data rows"):
-        similarity.weighted_abundances(abundance)
+    with raises(InvalidArgumentError, match="19x20 data cells"):
+        similarity.validate_species(n_species)
 
 def test_similarity_file_with_too_many_rows(tmp_path):
     path = tmp_path / "similarity.csv"
@@ -939,7 +958,6 @@ def test_similarity_file_with_too_many_rows(tmp_path):
     ).to_csv(path, index=False)
 
     similarity = SimilarityFromFile(path, chunk_size=10)
-    abundance = ones((n_species, 1))
 
-    with raises(InvalidArgumentError, match="more than 20"):
-        similarity.weighted_abundances(abundance)
+    with raises(InvalidArgumentError, match="21x20 data cells"):
+        similarity.validate_species(n_species)

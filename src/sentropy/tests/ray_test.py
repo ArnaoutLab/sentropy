@@ -519,6 +519,22 @@ def test_sfargs_can_be_dataframe_with_index():
 
     assert result_1.equals(result_2)
 
+def test_raises_when_sfargs_index_does_not_match_species_names():
+    counts = pd.DataFrame([[1, 1], [1, 0], [0, 1]], index=['cat','dog', 'bird'])
+    def similarity_function(species_i, species_j):
+        return 1 / (1 + np.linalg.norm(species_i - species_j))
+    sfargs = pd.DataFrame({'subset1': [1,3,5], 'subset2': [2,4,6]}, index=['cat','bird','dog'])
+
+    with raises(InvalidArgumentError):
+        sentropy(
+        counts,
+        q=[1],
+        similarity=similarity_function,
+        sfargs=sfargs,
+        chunk_size=10,
+        symmetric=True,
+        return_dataframe=True)    
+
 
 def test_sre_with_similarity_from_function():
     sfargs = np.array([[1, 2], [3, 4], [5, 6]])
