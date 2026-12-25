@@ -9,6 +9,7 @@ from sentropy.exceptions import InvalidArgumentError
 
 from sentropy.abundance import Abundance
 from sentropy.similarity import (
+    _is_default_index,
     Similarity,
     SimilarityFromArray,
     SimilarityFromDataFrame,
@@ -59,7 +60,7 @@ def build_similarity(
             raise ValueError("X cannot be None when similarity is a callable.")
         species_labels = None
         if isinstance(X, DataFrame):
-            if not (isinstance(X.index, RangeIndex) and X.index.start == 0 and X.index.step == 1):
+            if not _is_default_index(X.index):
                 species_labels = X.index
             X = X.to_numpy()
         if chunk_size is None: 
@@ -160,7 +161,7 @@ class Set:
         )
         # Guard the documented contract: similarity dimension must
         # equal the number of species before any matmul runs.
-        self.similarity.check_n_species(self.counts.shape[0], species_names)
+        self.similarity.validate_species(self.counts.shape[0], species_names)
 
         self._components = None
         self.subset_diversity_hash: dict = {}

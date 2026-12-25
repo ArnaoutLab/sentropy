@@ -6,8 +6,7 @@ from numpy import (
 )
 from pandas import DataFrame
 
-from sentropy.abundance import Abundance, joint_ordinariness, normalize_counts as _normalize_counts, \
-species_names as extract_species_names
+from sentropy.abundance import Abundance, joint_ordinariness, parse_counts
 from sentropy.backend import get_backend
 from sentropy.exceptions import InvalidArgumentError
 
@@ -269,8 +268,7 @@ def LCR(
         call syntax of `SentropyResult`.
     """
     
-    species_names = extract_species_names(counts)
-    counts, subsets_names = _normalize_counts(counts)
+    counts, subsets_names, species_names = parse_counts(counts)
     qs = atleast_1d(qs)
     ms = atleast_1d(ms)
 
@@ -524,10 +522,8 @@ def sentropy_two_abundances(
     scalar, ndarray, or DataFrame
         The result for the single requested level otherwise.
     """
-    P, P_names = _normalize_counts(P_abundance)
-    Q, Q_names = _normalize_counts(Q_abundance)
-    P_species = extract_species_names(P_abundance)
-    Q_species = extract_species_names(Q_abundance)
+    P, P_names, P_species = parse_counts(P_abundance)
+    Q, Q_names, Q_species = parse_counts(Q_abundance)
 
     backend_obj = get_backend(backend, device)
 
@@ -551,7 +547,7 @@ def sentropy_two_abundances(
     if P_species is not None and Q_species is not None and P_species != Q_species:
         _check_labels_agree(P_species, Q_species,
                             "species of P", "species of Q") 
-    sim.check_n_species(P.shape[0], P_species)
+    sim.validate_species(P.shape[0], P_species)
 
     (P_set_ord, P_subset_ord, P_norm_ord), (Q_set_ord, Q_subset_ord, Q_norm_ord) = (
         joint_ordinariness(P_ab, Q_ab, sim)

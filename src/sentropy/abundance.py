@@ -14,30 +14,22 @@ from torch import Tensor
 from pandas import DataFrame, RangeIndex
 
 from sentropy.backend import get_backend, BaseBackend
-from sentropy.similarity import Similarity
+from sentropy.similarity import Similarity, _is_default_index
 from sentropy.exceptions import InvalidArgumentError
 
-def species_names(counts):
-    """Ordered species names (the counts' index) for a labelled DataFrame,
-    or None when they are unavailable (ndarray, dict, or default index)."""
+def parse_counts(counts):
+    """Return (counts_array, subsets_names, species_names)."""
     if isinstance(counts, DataFrame):
         index = counts.index
-        if not (isinstance(index, RangeIndex) and index.start == 0 and index.step == 1):
-            return list(index)
-    return None
-
-def normalize_counts(counts):
-    """Convert counts to ndarray and extract subset names."""
-    if isinstance(counts, DataFrame):
-        return counts.to_numpy(), counts.columns.to_list()
-    elif isinstance(counts, dict):
-        return column_stack(list(counts.values())), list(counts.keys())
-    elif isinstance(counts, ndarray) or isinstance(counts, Tensor):
+        sp = None if _is_default_index(index) else list(index)
+        return counts.to_numpy(), counts.columns.to_list(), sp
+    if isinstance(counts, dict):
+        return column_stack(list(counts.values())), list(counts.keys()), None
+    if isinstance(counts, ndarray) or isinstance(counts, Tensor):
         if counts.ndim == 1:
             counts = counts.reshape(-1, 1)
-        return counts, list(range(counts.shape[1]))
-    else:
-        raise TypeError("counts must be a numpy ndarray, pandas DataFrame, dict, or torch Tensor.")
+        return counts, list(range(counts.shape[1])), None
+    raise TypeError("counts must be a numpy ndarray, pandas DataFrame, dict, or torch Tensor.")
 
 def joint_ordinariness(P: "Abundance", Q: "Abundance", similarity: Similarity):
     """Compute (set, subset, normalized_subset) ordinariness for two

@@ -212,7 +212,7 @@ class Similarity(ABC):
         self.similarities_out = similarities_out
         self.backend = backend or get_backend("numpy")
 
-    def check_n_species(self, n_species: int, species_names=None) -> None:
+    def validate_species(self, n_species: int, species_names=None) -> None:
         """Validate the similarity against the counts' species.
 
         species_names : ordered sequence of species names (the counts'
@@ -299,7 +299,7 @@ class SimilarityFromArray(Similarity):
         # interset-style computations) they express the ordinariness of
         # one set of elements with respect to another community. The
         # public entry points (LCR, sentropy, vendi_score) additionally
-        # require a square matrix via check_n_species().
+        # require a square matrix via validate_species().
         shape = getattr(self.similarity, "shape", None)
         if shape is None or len(shape) != 2:
             got = (
@@ -324,7 +324,7 @@ class SimilarityFromArray(Similarity):
     def self_similar_weighted_abundances(self, relative_abundances):
         return self.weighted_abundances(relative_abundances)
 
-    def check_n_species(self, n_species: int, species_names=None) -> None:
+    def validate_species(self, n_species: int, species_names=None) -> None:
         """Raise unless the matrix is square with dimension n_species.
 
         Only the diversity-measure entry points call this: there,
@@ -354,8 +354,8 @@ class SimilarityFromDataFrame(SimilarityFromArray):
         self.column_labels = None if _is_default_index(similarity.columns) else similarity.columns
         super().__init__(similarity=similarity.to_numpy(), similarities_out=similarities_out, backend=backend)
 
-    def check_n_species(self, n_species: int, species_names=None) -> None:
-        super().check_n_species(n_species, species_names)
+    def validate_species(self, n_species: int, species_names=None) -> None:
+        super().validate_species(n_species, species_names)
         if self.row_labels is not None and self.column_labels is not None:
             _check_labels_agree(self.column_labels, self.row_labels,
                                 "column names of the similarity DataFrame",
@@ -407,32 +407,39 @@ class SimilarityFromFile(Similarity):
         self.has_label_column = (first == "" or 
             (isinstance(first, str) and first.startswith("Unnamed:")))
 
-    def check_n_species(self, n_species: int, species_names = None) -> None:
-        """Fail fast if the header doesn't declare n_species columns."""
+    def validate_species(self, n_species, species_names=None):
         header = read_csv(self.path, nrows=0, sep=None, engine="python")
         data_columns = header.columns[1:] if self.has_label_column else header.columns
-        if len(data_columns) != n_species:
-            raise InvalidArgumentError(
-                f"The similarity file '{self.path}' has {len(data_columns)} columns "
-                f"(per its header) but the counts have {n_species} species "
-                f"(rows). The file must contain a square n_species x "
-                f"n_species matrix whose row and column order matches the "
-                f"species order in the counts."
-            )
-        if species_names is not None and not _is_default_index(data_columns):
-            _check_labels_match(data_columns, species_names,
-                                "column names (header) of the similarity file")
+        n_cols = len(data_columns)
+
         first_col = read_csv(self.path, sep=None, engine="python",
                              usecols=[0], index_col=0).index
-        if self.has_label_column:
-            if species_names is not None and not _is_default_index(first_col):
+        n_rows = len(first_col)
+
+        if n_rows != n_species or n_cols != n_species:
+            raise InvalidArgumentError(
+                f"The similarity file '{self.path}' has {n_rows}x{n_cols} data "
+                f"cells after header/label handling, but the counts have "
+                f"{n_species} species (rows). The file must contain a square "
+                f"n_species x n_species matrix in the counts' species order."
+            )
+        if species_names is not None:
+            _check_labels_match(data_columns, species_names,
+                                "column names (header) of the similarity file")
+            if self.has_label_column:
                 _check_labels_match(first_col, species_names,
                                     "row labels of the similarity file")
 
-
     def weighted_abundances(self, relative_abundance):
+        """Stream the similarity file row-chunk-wise and accumulate Z @ abundance.
+
+        Assumes validate_species() has already verified that the file holds an
+        n_species x n_species matrix in the counts' species order. No shape
+        validation is repeated here, so calling this on an unvalidated
+        similarity may surface as an ordinary indexing error rather than an
+        InvalidArgumentError.
+        """
         weighted_abundances = self.backend.zeros(relative_abundance.shape)
-        n_species = relative_abundance.shape[0]
         i = 0
 
         with read_csv(
@@ -441,21 +448,12 @@ class SimilarityFromFile(Similarity):
             sep=None,
             engine="python",
             dtype=float,
-            index_col=0 if self.has_label_column else None
+            index_col=0 if self.has_label_column else None,
         ) as similarity_matrix_chunks:
             for chunk in similarity_matrix_chunks:
                 chunk_as_numpy = chunk.to_numpy()
                 chunk_backend = self.backend.asarray(chunk_as_numpy)
-
-                n_rows = chunk.shape[0]
-                end = i + n_rows
-
-                if end > n_species:
-                    raise InvalidArgumentError(
-                        f"The similarity file '{self.path}' contains more "
-                        f"than {n_species} data rows, but the counts have "
-                        f"{n_species} species (rows)."
-                    )
+                end = i + chunk.shape[0]
 
                 weighted_abundances[i:end, :] = self.backend.matmul(
                     chunk_backend, relative_abundance
@@ -465,14 +463,6 @@ class SimilarityFromFile(Similarity):
                     self.similarities_out[i:end, :] = chunk_as_numpy
 
                 i = end
-
-        if i != n_species:
-            raise InvalidArgumentError(
-                f"The similarity file '{self.path}' contains {i} data rows, "
-                f"but the counts have {n_species} species (rows). "
-                f"The file must contain a square n_species x n_species "
-                f"matrix."
-            )
 
         return weighted_abundances
 
@@ -527,7 +517,7 @@ class SimilarityFromSymmetricFunction(Similarity):
         self.chunk_size = chunk_size
         self.species_labels = species_labels
 
-    def check_n_species(self, n_species: int, species_names=None) -> None:
+    def validate_species(self, n_species: int, species_names=None) -> None:
         """The implicit matrix is X.shape[0]-square; X must match the counts."""
         n = self.X.shape[0]
         if n != n_species:
