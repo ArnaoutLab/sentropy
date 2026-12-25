@@ -128,9 +128,10 @@ class SimilarityFromRayFunction(SimilarityFromFunction):
         X: Union[ndarray, DataFrame],
         similarities_out: Union[ndarray, None] = None,
         backend=None,
+        species_labels=None,
     ) -> None:
         chunk_size, max_inflight_tasks = _recommend_chunk_params(X.shape[0], X.shape[0])
-        super().__init__(func, X, chunk_size, similarities_out)
+        super().__init__(func, X, chunk_size, similarities_out, species_labels=species_labels)
         self.max_inflight_tasks = max_inflight_tasks
         self.backend = backend or get_backend("numpy")
 
@@ -215,9 +216,10 @@ class SimilarityFromSymmetricRayFunction(SimilarityFromSymmetricFunction):
         X: Union[ndarray, DataFrame],
         similarities_out: Union[ndarray, None] = None,
         backend=None,
+        species_labels=None,
     ) -> None:
         chunk_size, max_inflight_tasks = _recommend_chunk_params(X.shape[0], X.shape[0])
-        super().__init__(func, X, chunk_size, similarities_out)
+        super().__init__(func, X, chunk_size, similarities_out, species_labels=species_labels)
         self.max_inflight_tasks = max_inflight_tasks
         self.backend = backend or get_backend("numpy")
 

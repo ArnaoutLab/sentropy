@@ -11,11 +11,20 @@ from typing import Iterable, Union, Tuple, Optional
 
 from numpy import ndarray, column_stack
 from torch import Tensor
-from pandas import DataFrame
+from pandas import DataFrame, RangeIndex
 
 from sentropy.backend import get_backend, BaseBackend
 from sentropy.similarity import Similarity
 from sentropy.exceptions import InvalidArgumentError
+
+def species_names(counts):
+    """Ordered species names (the counts' index) for a labelled DataFrame,
+    or None when they are unavailable (ndarray, dict, or default index)."""
+    if isinstance(counts, DataFrame):
+        index = counts.index
+        if not (isinstance(index, RangeIndex) and index.start == 0 and index.step == 1):
+            return list(index)
+    return None
 
 def normalize_counts(counts):
     """Convert counts to ndarray and extract subset names."""

@@ -16,7 +16,7 @@ from numpy import ndarray, isclose, isinf, finfo
 from pandas import DataFrame
 from torch import Tensor
 
-from sentropy.abundance import Abundance, normalize_counts
+from sentropy.abundance import Abundance, normalize_counts, species_names
 from sentropy.backend import get_backend
 from sentropy.exceptions import SpectralError
 from sentropy.set import build_similarity
@@ -33,8 +33,10 @@ def _dense_similarity(similarity, n: int, backend) -> ndarray:
         if hasattr(sim, "toarray"):  # scipy sparse
             sim = backend.asarray(sim.toarray())
         return sim
-    if isinstance(similarity, SimilarityIdentity):
+    elif isinstance(similarity, SimilarityIdentity):
         return backend.identity(n)
+    else:
+        raise SpectralError("Invalid similarity type.")
 
 
 def _spectral_entropy(Z, p, q: float, backend) -> float:
@@ -111,6 +113,7 @@ def vendi_score(
         returns the raw entropy.
     """
     backend_obj = get_backend(backend, device)
+    counts_species = species_names(counts)
     counts_arr, names = normalize_counts(counts)
     if subsets_names is None:
         subsets_names = names
@@ -133,14 +136,7 @@ def vendi_score(
         backend=backend_obj,
     )
     Z = _dense_similarity(sim_obj, counts_arr.shape[0], backend_obj)
-    n = counts_arr.shape[0]
-    if Z.shape != (n, n):
-        raise SpectralError(
-            f"Similarity matrix has shape {Z.shape[0]}x{Z.shape[1]} but the "
-            f"counts have {n} species (rows). Provide an n_species x "
-            f"n_species similarity matrix whose row/column order matches "
-            f"the species order in the counts."
-        )
+    sim_obj.check_n_species(counts_arr.shape[0], counts_species)
 
     abundance = Abundance(
         counts=counts_arr, subsets_names=subsets_names, backend=backend_obj

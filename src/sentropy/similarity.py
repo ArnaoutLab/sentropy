@@ -5,7 +5,7 @@ similarities.
 from abc import ABC, abstractmethod
 from typing import Callable, Union, Tuple
 from pathlib import Path
-from pandas import DataFrame, read_csv
+from pandas import DataFrame, Index, RangeIndex, read_csv
 
 # from scipy.sparse import spmatrix, issparse  # type: ignore[import]
 from sentropy.backend import get_backend
@@ -14,7 +14,38 @@ from sentropy.exceptions import InvalidArgumentError
 from numpy import ndarray, tril_indices
 from torch import Tensor
 
-# Note: We keep many implementation details but route array ops via backend.
+def _is_default_index(index) -> bool:
+    """True for a pandas default RangeIndex, which carries no species names."""
+    return isinstance(index, RangeIndex) and index.start == 0 and index.step == 1
+
+def _check_labels_match(labels, species_names, what: str) -> None:
+    """Raise unless `labels` equals `species_names`, in the same order."""
+    labels, names = list(labels), list(species_names)
+    if labels == names:
+        return
+    if len(labels) == len(names) and set(labels) == set(names):
+        raise InvalidArgumentError(
+            f"The {what} list the same species as the counts but in a different "
+            f"order. Expected the counts' order {names[:5]}..., got {labels[:5]}...."
+        )
+    missing = [s for s in names if s not in set(labels)]
+    extra = [s for s in labels if s not in set(names)]
+    raise InvalidArgumentError(
+        f"The {what} do not match the species (rows) of the counts. "
+        f"Missing from the {what}: {missing}; not in the counts: {extra}."
+    )
+
+def _check_labels_agree(labels, reference, what: str, reference_what: str) -> None:
+    if list(labels) == list(reference):
+        return
+    if len(labels) == len(reference) and set(labels) == set(reference):
+        raise InvalidArgumentError(
+            f"The {what} and the {reference_what} list the same species but in "
+            f"different orders."
+        )
+    raise InvalidArgumentError(
+        f"The {what} and the {reference_what} do not list the same species."
+    )
 
 def batch_similarity(func: Callable) -> Callable:
     """Tag `func` as vectorizable over pairs of rows.
@@ -182,9 +213,11 @@ class Similarity(ABC):
         self.similarities_out = similarities_out
         self.backend = backend or get_backend("numpy")
 
-    def check_n_species(self, n_species: int) -> None:
-        """Validate the similarity's dimension against a species count.
-        Implemented in subclasses (SimilarityFromArray, SimilarityFromSymmetricFunction, SimilarityFromFile).
+    def check_n_species(self, n_species: int, species_names=None) -> None:
+        """Validate the similarity against the counts' species.
+
+        species_names : ordered sequence of species names (the counts'
+            index) or None when the counts carry no labels.
         """
 
     @abstractmethod  # pragma: no cover
@@ -292,7 +325,7 @@ class SimilarityFromArray(Similarity):
     def self_similar_weighted_abundances(self, relative_abundances):
         return self.weighted_abundances(relative_abundances)
 
-    def check_n_species(self, n_species: int) -> None:
+    def check_n_species(self, n_species: int, species_names=None) -> None:
         """Raise unless the matrix is square with dimension n_species.
 
         Only the diversity-measure entry points call this: there,
@@ -312,18 +345,29 @@ class SimilarityFromArray(Similarity):
 class SimilarityFromDataFrame(SimilarityFromArray):
     """Similarity given by a pandas DataFrame of pairwise similarities.
 
-    Simply converts the DataFrame's values to a numpy array and
+    Converts the DataFrame's values to a numpy array and
     delegates to SimilarityFromArray; the row/column order must match
     the species order in the counts. Handy when a similarity matrix
     was loaded with species names as labels.
     """
     def __init__(self, similarity: DataFrame, similarities_out=None, backend=None):
-        super().__init__(
-            similarity=similarity.to_numpy(),
-            similarities_out=similarities_out,
-            backend=backend,
-        )
+        self.row_labels = None if _is_default_index(similarity.index) else similarity.index
+        self.column_labels = None if _is_default_index(similarity.columns) else similarity.columns
+        super().__init__(similarity=similarity.to_numpy(), similarities_out=similarities_out, backend=backend)
 
+    def check_n_species(self, n_species: int, species_names=None) -> None:
+        super().check_n_species(n_species, species_names)
+        if self.row_labels is not None and self.column_labels is not None:
+            _check_labels_agree(self.column_labels, self.row_labels,
+                                "column names of the similarity DataFrame",
+                                "row labels (index)")
+        if species_names is not None:
+            if self.row_labels is not None:
+                _check_labels_match(self.row_labels, species_names,
+                                    "row labels (index) of the similarity DataFrame")
+            if self.column_labels is not None:
+                _check_labels_match(self.column_labels, species_names,
+                                    "column names of the similarity DataFrame")
 
 class SimilarityFromFile(Similarity):
     """Similarity streamed row-chunk-wise from a csv/tsv file.
@@ -360,18 +404,37 @@ class SimilarityFromFile(Similarity):
         super().__init__(similarities_out=similarities_out, backend=backend)
         self.path = Path(similarity_file_path)
         self.chunk_size = chunk_size
+        first = read_csv(self.path, nrows=0, sep=None, engine="python").columns[0]
+        self.has_label_column = (first == "" or 
+            (isinstance(first, str) and first.startswith("Unnamed:")))
 
-    def check_n_species(self, n_species: int) -> None:
+    def check_n_species(self, n_species: int, species_names = None) -> None:
         """Fail fast if the header doesn't declare n_species columns."""
         header = read_csv(self.path, nrows=0, sep=None, engine="python")
-        n_columns = header.shape[1]
-        if n_columns != n_species:
+        data_columns = header.columns[1:] if self.has_label_column else header.columns
+        if len(data_columns) != n_species:
             raise InvalidArgumentError(
-                f"The similarity file '{self.path}' has {n_columns} columns "
+                f"The similarity file '{self.path}' has {len(data_columns)} columns "
                 f"(per its header) but the counts have {n_species} species "
                 f"(rows). The file must contain a square n_species x "
                 f"n_species matrix whose row and column order matches the "
                 f"species order in the counts."
+            )
+        if species_names is not None and not _is_default_index(data_columns):
+            _check_labels_match(data_columns, species_names,
+                                "column names (header) of the similarity file")
+        first_col = read_csv(self.path, sep=None, engine="python",
+                             usecols=[0], index_col=0).index
+        if self.has_label_column:
+            if species_names is not None and not _is_default_index(first_col):
+                _check_labels_match(first_col, species_names,
+                                    "row labels of the similarity file")
+        n_rows = len(first_col)
+        if n_rows != n_species:
+            raise InvalidArgumentError(
+                f"The similarity file '{self.path}' has {n_rows} data rows but the "
+                f"counts have {n_species} species (rows); it must be a square "
+                f"n_species x n_species matrix."
             )
 
 
@@ -386,6 +449,7 @@ class SimilarityFromFile(Similarity):
             sep=None,
             engine="python",
             dtype=float,
+            index_col=0 if self.has_label_column else None
         ) as similarity_matrix_chunks:
             for chunk in similarity_matrix_chunks:
                 chunk_as_numpy = chunk.to_numpy()
@@ -463,13 +527,15 @@ class SimilarityFromSymmetricFunction(Similarity):
         chunk_size: int = 100,
         similarities_out: Union[ndarray, None] = None,
         backend=None,
+        species_labels=None,
     ):
         super().__init__(similarities_out=similarities_out, backend=backend)
         self.func = func
         self.X = X
         self.chunk_size = chunk_size
+        self.species_labels = species_labels
 
-    def check_n_species(self, n_species: int) -> None:
+    def check_n_species(self, n_species: int, species_names=None) -> None:
         """The implicit matrix is X.shape[0]-square; X must match the counts."""
         n = self.X.shape[0]
         if n != n_species:
@@ -479,6 +545,9 @@ class SimilarityFromSymmetricFunction(Similarity):
                 f"evaluated on pairs of rows of X, so X must have one row "
                 f"per species, in the same order as the counts."
             )
+        if self.species_labels is not None and species_names is not None:
+            _check_labels_match(self.species_labels, species_names,
+                            "index of the feature DataFrame (sfargs/X)")
 
     def is_expensive(self):
         return True

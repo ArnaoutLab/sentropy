@@ -2,7 +2,7 @@
 
 from typing import Iterable, Optional, Union
 
-from pandas import DataFrame, Index, Series, concat
+from pandas import concat, DataFrame, Index, RangeIndex, Series
 from numpy import ndarray, errstate
 from scipy.sparse import issparse
 from sentropy.exceptions import InvalidArgumentError
@@ -11,6 +11,7 @@ from sentropy.abundance import Abundance
 from sentropy.similarity import (
     Similarity,
     SimilarityFromArray,
+    SimilarityFromDataFrame,
     SimilarityFromFunction,
     SimilarityFromSymmetricFunction,
     SimilarityFromFile,
@@ -46,7 +47,7 @@ def build_similarity(
     elif isinstance(similarity, ndarray) or isinstance(similarity, Tensor):
         return SimilarityFromArray(similarity=similarity, backend=backend)
     elif isinstance(similarity, DataFrame):
-        return SimilarityFromArray(similarity=similarity.values, backend=backend)
+        return SimilarityFromDataFrame(similarity=similarity, backend=backend)
     elif issparse(similarity):
         return SimilarityFromArray(similarity=similarity, backend=backend)
     elif isinstance(similarity, str):
@@ -56,7 +57,10 @@ def build_similarity(
     elif callable(similarity):
         if X is None:
             raise ValueError("X cannot be None when similarity is a callable.")
+        species_labels = None
         if isinstance(X, DataFrame):
+            if not (isinstance(X.index, RangeIndex) and X.index.start == 0 and X.index.step == 1):
+                species_labels = X.index
             X = X.to_numpy()
         if chunk_size is None: 
             raise ValueError("chunk_size cannot be None when similarity is a callable.")
@@ -64,19 +68,19 @@ def build_similarity(
             if parallelize:
                 from sentropy.ray import SimilarityFromRayFunction, SimilarityFromSymmetricRayFunction
                 return SimilarityFromSymmetricRayFunction(
-                    func=similarity, X=X, backend=backend,
+                    func=similarity, X=X, backend=backend, species_labels=species_labels
                 )
             return SimilarityFromSymmetricFunction(
-                func=similarity, X=X, chunk_size=chunk_size, backend=backend,
+                func=similarity, X=X, chunk_size=chunk_size, backend=backend, species_labels=species_labels
             )
         else:
             if parallelize:
                 from sentropy.ray import SimilarityFromRayFunction, SimilarityFromSymmetricRayFunction
                 return SimilarityFromRayFunction(
-                    func=similarity, X=X, backend=backend,
+                    func=similarity, X=X, backend=backend, species_labels=species_labels
                 )
             return SimilarityFromFunction(
-                func=similarity, X=X, chunk_size=chunk_size, backend=backend,
+                func=similarity, X=X, chunk_size=chunk_size, backend=backend, species_labels=species_labels
             )
     else:
         return similarity
@@ -109,6 +113,7 @@ class Set:
         backend: str = "numpy",
         device: Optional[str] = None,
         subsets_names: Optional[Iterable[Union[str,int]]] = None,
+        species_names: Optional[Iterable] = None,
     ) -> None:
         """
         Parameters
@@ -155,10 +160,11 @@ class Set:
         )
         # Guard the documented contract: similarity dimension must
         # equal the number of species before any matmul runs.
-        self.similarity.check_n_species(self.counts.shape[0])
+        self.similarity.check_n_species(self.counts.shape[0], species_names)
 
         self._components = None
         self.subset_diversity_hash: dict = {}
+        self.species_names = species_names
 
     @property
     def components(self):
