@@ -151,6 +151,9 @@ class BaseBackend:  # pragma: no cover
     def take(self, x, index):
         raise NotImplementedError
 
+    def isfinite(self, x):
+        raise NotImplementedError
+
 
 class NumpyBackend(BaseBackend):
     name = "numpy"
@@ -301,6 +304,8 @@ class NumpyBackend(BaseBackend):
     def take(self, x, index):
         return x[_np.asarray(index).reshape(-1)]
 
+    def isfinite(self, x):
+        return _np.isfinite(x)
 
 class TorchBackend(BaseBackend):
     name = "torch"
@@ -598,6 +603,9 @@ class TorchBackend(BaseBackend):
             .to(dtype=self.torch.long)
         )
         return x[index]
+
+    def isfinite(self, x):
+        return self.torch.isfinite(x)
 
 def get_backend(name: str = "numpy", device: Optional[str] = None) -> BaseBackend:
     name = (name or "numpy").lower()

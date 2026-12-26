@@ -92,6 +92,22 @@ class Abundance:
         self.subsets_names = subsets_names
         self.num_subsets = self.counts.shape[1]
 
+        # Counts must be real, finite, non-negative numbers. Checked before
+        # anything else: NaN/inf would otherwise propagate silently through
+        # normalization and only surface as NaN diversity values, and
+        # negative counts make the abundance distribution meaningless.
+        if not bool(self.backend.all(self.backend.isfinite(self.counts))):
+            raise InvalidArgumentError(
+                f"counts must be finite: found NaN or inf. "
+                "Check the input file for empty cells, 'NaN'/'inf' strings, "
+                "or a mis-parsed delimiter."
+            )
+        if bool(self.backend.any(self.counts < 0)):
+            raise InvalidArgumentError(
+                "counts must be non-negative: negative counts have no "
+                "meaning as abundances."
+            )
+
         # An all-zero counts table has no probability distribution to
         # normalize; fail fast with a clear message (mirrors
         # rdiversity's "Partition must not sum to zero").

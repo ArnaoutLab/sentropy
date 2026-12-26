@@ -1,7 +1,7 @@
 """Tests for diversity.abundance."""
 
 from dataclasses import dataclass, field
-from numpy import allclose, array, ndarray
+from numpy import allclose, array, inf as np_inf, nan as np_nan, ndarray
 from pandas import DataFrame
 from pytest import mark, raises
 
@@ -225,6 +225,18 @@ class TestAbundance:
 def test_TypeError_in_normalize_counts():
     with raises(TypeError, match="numpy ndarray"):
         parse_counts([[1,2],[3,4]])
+
+def test_abundance_raises_nan_counts():
+    with raises(InvalidArgumentError, match="found NaN or inf"):
+         ab = Abundance(counts = array([[0,np_nan],[0,0]]))
+
+def test_abundance_raises_infinite_counts():
+    with raises(InvalidArgumentError, match="found NaN or inf"):
+         ab = Abundance(counts = array([[0,np_inf],[0,0]]))
+
+def test_abundance_raises_negative_counts():
+    with raises(InvalidArgumentError, match="negative counts"):
+         ab = Abundance(counts = array([[0,-2],[0,0]]))
 
 def test_abundance_raises_zero_counts():
     with raises(InvalidArgumentError, match="must not sum to zero"):
