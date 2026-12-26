@@ -6,7 +6,7 @@
 pip install sentropy
 ```
 
-Requires Python 3.9 or later. NumPy, pandas, SciPy and PyTorch are installed as
+Requires Python 3.10 or later. NumPy, pandas, SciPy and PyTorch are installed as
 dependencies.
 
 ### Optional: parallel similarity functions with Ray
