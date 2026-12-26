@@ -302,3 +302,18 @@ def test_main_validates_species_names(tmp_path):
         argv = ["-i", str(tmp_path/"counts.csv"), "-similarity", str(tmp_path/"similarity.csv")]
         args = configure_arguments().parse_args(argv)
         main(args)
+
+def test_main_with_single_column_count_file(tmp_path):
+    counts_file = tmp_path / "counts.csv"
+    counts_file.write_text("count\n5\n3\n2\n")
+    results_file = tmp_path / "result.csv"
+    argv = ["-i", str(counts_file), "-o", str(results_file)]
+    args = configure_arguments().parse_args(argv)
+    main(args)
+    with open(results_file, 'r') as file:
+        results = file.read()
+    expected = ("level\tviewpoint\talpha\n"
+                "overall\t1\t2.8001\n"
+                "count\t1\t2.8001\n"
+                )
+    assert results==expected

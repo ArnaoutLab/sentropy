@@ -7,7 +7,6 @@ main
 cli
     Console-script entry point: parses arguments and calls main().
 """
-
 from sys import argv
 from platform import python_version
 from logging import captureWarnings, getLogger
@@ -23,7 +22,7 @@ from sentropy.parameters import (
     ONE_INPUT_MEASURES,
     TWO_INPUT_MEASURES,
 )
-from sentropy.similarity import _has_label_column
+from sentropy.similarity import _separator, _has_label_column
 
 # Ensure warnings are handled properly.
 captureWarnings(True)
@@ -31,7 +30,7 @@ getLogger("py.warnings").addHandler(LOG_HANDLER)
 
 def _read_table(path):
     """Read a csv/tsv file, using a species-name column, if any, as the index."""
-    options = {"sep": None, "engine": "python"}
+    options = {"sep": _separator(path), "engine": "python"}
     if _has_label_column(path):
         names = read_csv(path, usecols=[0], dtype=str,
                          keep_default_na=False, **options).iloc[:, 0]

@@ -3,6 +3,7 @@ similarities.
 """
 
 from abc import ABC, abstractmethod
+from csv import Sniffer, Error as SnifferError
 from typing import Callable, Union, Tuple
 from pathlib import Path
 from pandas import DataFrame, Index, RangeIndex, read_csv
@@ -47,11 +48,20 @@ def _check_labels_match(labels, species_names, what: str) -> None:
         f"Missing: {missing}; not in the counts: {extra}."
     )
 
+def _separator(path):
+    """Delimiter of a csv/tsv file. A file with no comma, tab or semicolon
+    in its first 4 KB is a single-column file and is read with ','."""
+    with open(path, "r", newline="") as f:
+        sample = f.read(4096)
+    try:
+        return Sniffer().sniff(sample, delimiters=",\t;").delimiter
+    except SnifferError:
+        return ","
 
 def _has_label_column(path) -> bool:
     """True if the first column of a csv/tsv file holds species names:
     its header is blank, or its values are not numbers."""
-    head = read_csv(path, nrows=5, sep=None, engine="python")
+    head = read_csv(path, nrows=5, sep=_separator(path), engine="python")
     name = str(head.columns[0])
     return (name == "" or name.startswith("Unnamed:")
             or not is_numeric_dtype(head.iloc[:, 0]))
