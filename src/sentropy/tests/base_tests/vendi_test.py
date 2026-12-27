@@ -100,12 +100,17 @@ def test_vendi_sparse_sim():
     VE_sparse = sentropy(p, similarity=sim_sparse, q=1, eff_no=False, measure='vendi')
     assert allclose(VE_dense, VE_sparse)
 
-def test_vendi_spectralerror():
+def test_vendi_spectralerror_with_callable_similarity():
     # define a dataset consisting of two amino-acid sequences
     elements = array(['CARDYW', 'CTRDYW', 'CAKDYW'])     # amino-acid sequences (reminiscent of human IGH CDR3s)
     P = array([20, 1, 1])                                # the first is present 20 times; the second two are each present once
     with raises(SpectralError, match='materialized similarity'): #because the similarity is not materialized
         sentropy(P, similarity=lambda i,j: len(i)-len(j), sfargs=elements, measure='vendi')
+
+def test_vendi_raises_with_multiple_qs():
+    P = array([1,5,6])
+    with raises(InvalidArgumentError):
+        sentropy(P, measure='vendi', q=[0,1,2])
 
 def test_vendi_spectralerror_size_mismatch():
     P = array([20, 1, 1])

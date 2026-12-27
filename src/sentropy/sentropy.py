@@ -1,4 +1,5 @@
 from typing import Union
+from numbers import Number
 from numpy import (
     ndarray,
     atleast_1d,
@@ -140,6 +141,25 @@ class SentropyResult:
 # LCR helpers
 # ----------------------------------------------------------------------
 
+def _single_viewpoint(q):
+    """Coerce a scalar or a one-element sequence to one Python float.
+
+    The Vendi and two-input (sre/sce) paths compute a single viewpoint.
+    NumPy scalars (np.int64(2), ...) are not instances of Python int/float,
+    so they fell through to q[0] and raised IndexError; a longer sequence
+    silently used only its first element. Normalise once here and reject
+    anything that is not exactly one viewpoint.
+    """
+    if isinstance(q, Number):            # Python numbers and NumPy scalars
+        return q.item() if hasattr(q, "item") else q   # np.int64(2) -> 2, np.float64(2) -> 2.0
+    arr = atleast_1d(q)                  # 0-d arrays, lists, tuples, 1-elem arrays
+    if arr.ndim != 1 or arr.size != 1:
+        raise InvalidArgumentError(
+            f"Expected a single viewpoint q; got {q!r}. The Vendi and "
+            "two-input paths accept one viewpoint per call."
+        )
+    value = arr[0]
+    return value.item() if hasattr(value, "item") else value
 
 def _compute_lcr_measures(superset, qs, ms, level, eff_no):
     """Compute one-community (LCR) diversity measures for every (q, m) pair.
@@ -677,6 +697,10 @@ def sentropy(
     """
     if level == "class":
         level = "subset"
+    if level not in ("overall", "subset", "both"):
+        raise InvalidArgumentError(
+            f"Invalid level {level!r}; must be 'overall', 'subset' or 'both'."
+        )
 
     if counts_b is None:
         if measure is None:
@@ -690,7 +714,7 @@ def sentropy(
                 return vendi_score(
                 counts=counts_a,
                 similarity=similarity,
-                q=q if isinstance(q, (int, float)) else q[0],
+                q=_single_viewpoint(q),
                 level=level,
                 eff_no=eff_no,
                 return_dataframe=return_dataframe,
@@ -715,9 +739,14 @@ def sentropy(
         )
 
     else:
-        q = q if isinstance(q, (int, float)) else q[0]
+        q = _single_viewpoint(q)
         if measure is None:
             measure = 'sre'
+        ms = list(atleast_1d(measure))
+        if len(ms) != 1:
+            raise InvalidArgumentError(
+                f"With two inputs, exactly one measure is accepted; got {measure!r}."
+            )
         return sentropy_two_abundances(
         P_abundance=counts_a,
         Q_abundance=counts_b,

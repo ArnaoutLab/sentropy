@@ -177,3 +177,9 @@ def test_empty_q_subset_gives_nan_column_for_sce():
     result = sentropy(P,Q,level='subset', measure='sce')
     expected = array([[3,nan]])
     assert allclose(result, expected, equal_nan=True)
+
+def test_raises_with_both_sre_and_sce():
+    P = DataFrame({"c": [1, 1, 1]})
+    Q = DataFrame({"a": [1, 1, 1], "b": [0, 0, 0]})
+    with raises(InvalidArgumentError):
+        sentropy(P,Q,measure=['sre', 'sce'])

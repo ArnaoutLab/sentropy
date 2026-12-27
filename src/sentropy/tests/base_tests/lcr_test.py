@@ -947,3 +947,8 @@ def test_similarity_rom_file_with_index_column_gives_correct_result(tmp_path):
     result1 = sentropy(counts, similarity=labeled_Z, return_dataframe=True)
     result2 = sentropy(counts, similarity=str(tmp_path / "labeled_Z.csv"), return_dataframe=True)
     assert_frame_equal (result1, result2)
+
+def test_raises_with_typo_in_level():
+    P = array([[1,2,3],[4,5,6],[7,8,9]])
+    with raises(InvalidArgumentError):
+        sentropy(P, level='overal') #typo, instead of 'overall'

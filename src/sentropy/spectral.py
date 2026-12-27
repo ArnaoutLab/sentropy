@@ -19,6 +19,7 @@ from torch import Tensor
 from sentropy.abundance import Abundance, parse_counts
 from sentropy.backend import get_backend
 from sentropy.exceptions import SpectralError
+from sentropy.powermean import power_mean
 from sentropy.set import build_similarity
 from sentropy.similarity import SimilarityFromArray, SimilarityIdentity
 
@@ -69,15 +70,9 @@ def _spectral_entropy(Z, p, q: float, backend) -> float:
             "matrix; cannot compute a Vendi score."
         )
 
-    if q > 100:
-        # Rényi entropy of order ∞ = -log(max_i p_i)
-        return -backend.log(backend.amax(probs))
-    if q < -100:
-        return -backend.log(backend.amin(probs))
-    if isclose(q, 1.0):
-        return -backend.sum(backend.multiply(probs, backend.log(probs)))
-    sum_pow = backend.sum(backend.power(probs, q))
-    return backend.log(sum_pow) / (1.0 - q)
+    return -backend.log(
+        power_mean(order=q - 1, weights=probs, items=probs, backend=backend)
+    )
 
 
 def vendi_score(
@@ -160,8 +155,7 @@ def vendi_score(
         return results["overall"]
     if level == "subset":
         return results["subset"]
-    return results
-
+    return results          # "both"
 
 def _to_dataframe(results, subsets_names, q) -> DataFrame:
     rows = []
