@@ -363,11 +363,12 @@ class SimilarityFromArray(Similarity):
 
 class SimilarityFromDataFrame(SimilarityFromArray):
     """Similarity given by a pandas DataFrame of pairwise similarities.
-
+ 
     Converts the DataFrame's values to a numpy array and
-    delegates to SimilarityFromArray; the row/column order must match
-    the species order in the counts. Handy when a similarity matrix
-    was loaded with species names as labels.
+    delegates to SimilarityFromArray. Rows and columns are never
+    reordered. Non-default labels are checked by validate_species():
+    row and column labels must agree, and must match the counts'
+    species names, in order, when the counts have them.
     """
     def __init__(self, similarity: DataFrame, similarities_out=None, backend=None):
         self.row_labels = None if _is_default_index(similarity.index) else similarity.index

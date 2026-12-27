@@ -103,9 +103,9 @@ class SimilarityFromRayFunction(SimilarityFromFunction):
         rows of X. Placed in the Ray object store once (ray.put) and
         shared by all workers rather than shipped per task.
     similarities_out : ndarray, optional
-        As in Similarity. Each worker writes its chunk's rows into
-        this buffer on completion. Pass None to skip materializing
-        the matrix.
+        As in Similarity. Workers return their chunk's rows and the
+        driver writes them into this buffer. Pass None to skip
+        materializing the matrix.
     backend : BaseBackend, optional
         As in Similarity. Note each worker executes the matmul with
         the same backend.

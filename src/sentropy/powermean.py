@@ -53,15 +53,19 @@ def power_mean(
     items,
     backend=None,
 ):
-    """Calculates weighted power means.
-
+    """
+    Calculates weighted power means.
+ 
     Weights that are exactly zero are ignored; all other weights
     contribute, however small they are. Columns (or a 1-D input) in
     which *every* weight is zero yield NaN, since a weighted mean over
-    an empty set of elements is undefined.
-
-    If backend is None, will select torch backend if inputs are torch tensors,
-    otherwise numpy backend is used.
+    an empty set of elements is undefined. To prevent overflow, this function
+    first factors out the largest/smallest item (depending on whether the
+    order is positive or negative), compute the power mean, the uses 
+    homogeneuity of the power mean to multiply the largest/smallest element back.
+ 
+    `backend` is required in practice: pass a backend object or its
+    name ("numpy" or "torch"). No backend is inferred from the inputs.
     """
 
     # Choose backend

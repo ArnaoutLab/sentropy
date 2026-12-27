@@ -26,8 +26,9 @@ from sentropy.similarity import SimilarityFromArray, SimilarityIdentity
 def _dense_similarity(similarity, n: int, backend) -> ndarray:
     """Materialize the similarity as a dense backend array.
 
-    Raises SpectralError if the similarity is defined by a function or
-    a file, since the eigendecomposition needs the full matrix.
+    Handles SimilarityFromArray (including subclasses) and
+    SimilarityIdentity; returns None for any other Similarity.
+    vendi_score() rejects callables and file paths before this call.
     """
     if isinstance(similarity, SimilarityFromArray):
         sim = similarity.similarity
@@ -87,7 +88,7 @@ def vendi_score(
     subsets_names=None,
 ):
     """Compute Vendi score(s) for a metacommunity and/or each subset.
-
+ 
     Parameters
     ----------
     counts : array-like
@@ -100,10 +101,29 @@ def vendi_score(
         Rényi order. q=1 gives the standard (Shannon-spectrum) Vendi
         score; other values generalize it. Values > 100 (and inf)
         are computed analytically as the order-inf limit.
-    level : {'both', 'overall', 'subset'}
+    level : {'both', 'overall', 'subset'}, default='both'
+        (sentropy() passes its own default, 'overall'.)
     eff_no : bool
         True returns effective numbers (exp of the entropy); False
         returns the raw entropy.
+    return_dataframe : bool
+        If True, return a DataFrame with columns level, viewpoint, vendi.
+    backend : {'numpy', 'torch'}
+    device : str, optional
+        Device for the torch backend.
+    subsets_names : sequence, optional
+        Overrides the subset names taken from counts.
+ 
+    Returns
+    -------
+    A DataFrame if return_dataframe. Otherwise a scalar ('overall'),
+    a 1-D array ('subset'), or a dict with both keys ('both').
+ 
+    Raises
+    ------
+    SpectralError
+        For a callable or file-path similarity, or if there are no
+        positive eigenvalues.
     """
     backend_obj = get_backend(backend, device)
     counts_arr, names, counts_species = parse_counts(counts)

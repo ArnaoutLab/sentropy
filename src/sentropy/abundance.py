@@ -69,8 +69,8 @@ class Abundance:
     Derived quantities (subset_abundance, set_abundance, etc.) are
     computed lazily on first access and cached. This avoids unnecessary
     work when only a subset of the quantities are needed — for example,
-    a Vendi score only requires normalized_subset_abundance, not
-    set_abundance or subset_normalizing_constants.
+    a subset-level Vendi score needs normalized_subset_abundance but not
+    set_abundance.
 
     Dependency chain:
         total ← subset_abundance ← set_abundance

@@ -126,12 +126,15 @@ class Set:
         similarity:
             Optional. Can be:
             - None → use identity (frequency-only)
-            - NumPy ndarray → similarity matrix
+            - NumPy ndarray, torch Tensor or scipy sparse matrix →
+              similarity matrix
             - pandas DataFrame → converted to NumPy array
-            - Callable[[int, int], float] → similarity function
+            - str → path to a csv/tsv similarity file
+            - callable taking two rows of X → similarity function
+            - Similarity object → used as is
         symmetric:
             Only relevant if similarity is callable. Indicates whether
-            similarity(i,j) == similarity(j,i). Default True.
+            similarity(i,j) == similarity(j,i). Default False.
         X:
             Array of features. Only relevant if similarity is callable.
         chunk_size:
@@ -144,6 +147,11 @@ class Set:
             whether to use numpy or torch
         device:
             if backend is torch, whether to use cpu or gpu
+        subsets_names:
+            Optional names of the subsets (columns of counts).
+        species_names:
+            Optional species names, checked against any labels carried
+            by the similarity.
         """
         # store backend instance
         self.backend = get_backend(backend, device)
@@ -270,7 +278,7 @@ class Set:
 
         Returns
         -------
-        A numpy.ndarray containing the set diversity measure.
+        A Python float: the set diversity measure.
         """
 
         subset_diversity = self.subset_diversity(q, m, eff_no=True)

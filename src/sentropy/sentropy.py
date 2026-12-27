@@ -258,7 +258,8 @@ def LCR(
         similarity operates.
     chunk_size : int, default=10
         Number of rows of the similarity matrix to produce at once.
-        Only relevant when `similarity` is a file or a callable.
+        Only relevant when `similarity` is a file or a callable. 
+        (With Ray this is chosen automatically.)
     parallelize : bool, default=True
         Whether to parallelize a callable similarity with Ray. Only
         relevant when `similarity` is a callable.
@@ -650,8 +651,9 @@ def sentropy(
         matrix: array, DataFrame, or sparse.)
     q : float or iterable of float, default=1
         Viewpoint parameter(s). Viewpoints > 100 (and inf) are
-        treated as infinity. Reduced to its first element in the
-        two-input path.
+        treated as infinity. Viewpoints > 100 (and inf) are
+        treated as infinity. The Vendi and two-input paths accept
+        exactly one viewpoint and raise InvalidArgumentError otherwise.
     measure : str or iterable of str, optional
         Measure(s) to compute. Defaults to "alpha" (one input) or
         "sre" (two inputs). One input: any of the LCR measures, or
@@ -664,7 +666,8 @@ def sentropy(
         similarity operates.
     chunk_size : int, default=10
         Rows of the similarity matrix to read/generate at once. Only
-        relevant when `similarity` is a file or a callable.
+        relevant when `similarity` is a file or a callable (with Ray 
+        it is automatically chosen).
     parallelize : bool, default=True
         Whether to parallelize a callable similarity with Ray.
     return_dataframe : bool, default=False
