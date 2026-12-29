@@ -202,8 +202,11 @@ class Set:
 
         Returns
         -------
-        A numpy.ndarray with a diversity measure for each subset. A 
-        subset with no individuals yields NaN for that entry. Other 
+        A numpy.ndarray with a diversity measure for each subset. 
+        
+        Notes
+        -----
+        A subset with no individuals yields NaN for that entry. Other 
         subsets are unaffected, except for "rho_hat" and "beta_hat": their
         N counts every column of counts, including empty ones.
         """
