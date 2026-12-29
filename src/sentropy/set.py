@@ -196,14 +196,16 @@ class Set:
         m:
             Name of the diversity measure. Valid measures include:
             "alpha", "rho", "beta", "gamma", "normalized_alpha",
-            "normalized_rho", and "normalized_beta".
+            "normalized_rho", "normalized_beta", "rho_hat" and "beta_hat".
         eff_no:
             Whether to compute effective numbers or entropies.
 
         Returns
         -------
-        A numpy.ndarray with a diversity measure for each subset. 
-        A subset with no individuals yields NaN for that entry; other subsets are unaffected.
+        A numpy.ndarray with a diversity measure for each subset. A 
+        subset with no individuals yields NaN for that entry. Other 
+        subsets are unaffected, except for "rho_hat" and "beta_hat": their
+        N counts every column of counts, including empty ones.
         """
         if m not in self.MEASURES:
             raise (
@@ -263,7 +265,7 @@ class Set:
     def set_diversity(
         self, q: float, m: str, eff_no: bool = True
     ) -> Union[ndarray, Tensor]:
-        """Calculates set diversity measures.
+        """Calculates set diversity measures. 
 
         Parameters
         ----------
@@ -272,13 +274,19 @@ class Set:
         m:
             Name of the diversity measure. Valid measures include:
             "alpha", "rho", "beta", "gamma", "normalized_alpha",
-            "normalized_rho", and "normalized_beta".
+            "normalized_rho", "normalized_beta", "rho_hat" and "beta_hat".
         eff_no:
             Whether to compute effective numbers or entropies.
 
         Returns
         -------
         A Python float: the set diversity measure.
+
+        Notes
+        -----
+        Empty subsets have zero weight in the overall average. For
+        "rho_hat" and "beta_hat", they still count towards N, so they
+        affect the result.
         """
 
         subset_diversity = self.subset_diversity(q, m, eff_no=True)
