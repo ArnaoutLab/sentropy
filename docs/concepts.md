@@ -59,12 +59,9 @@ For a dataset with a single class, $\alpha = \gamma$ and $\beta = 1$.
 ## Hatted measures
 The hatted measures rho_hat and beta_hat are not standard measures in the original Leinster–Cobbold–Reeve (LCR) framework. They are rescaled versions of rho and beta, respectively, using the number of classes, $N$:
 
-[
-\hat{\rho} = \frac{\rho-1}{N-1},
-\qquad
-\hat{\beta} = \frac{\beta-\frac{1}{N}}{1-\frac{1}{N}}
-= \frac{N\beta-1}{N-1}.
-]
+$\hat{\rho} = \frac{\rho-1}{N-1},$
+$\hat{\beta} = \frac{\beta-\frac{1}{N}}{1-\frac{1}{N}}
+= \frac{N\beta-1}{N-1}.$
 
 Recall that $\beta=1/\rho$. These transformations are defined for $N>1$.
 
