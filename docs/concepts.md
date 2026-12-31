@@ -56,6 +56,24 @@ to one, so classes of different sizes are directly comparable.
 
 For a dataset with a single class, $\alpha = \gamma$ and $\beta = 1$.
 
+## Hatted measures
+The hatted measures rho_hat and beta_hat are not standard measures in the original Leinster–Cobbold–Reeve (LCR) framework. They are rescaled versions of rho and beta, respectively, using the number of classes, $N$:
+
+[
+\hat{\rho} = \frac{\rho-1}{N-1},
+\qquad
+\hat{\beta} = \frac{\beta-\frac{1}{N}}{1-\frac{1}{N}}
+= \frac{N\beta-1}{N-1}.
+]
+
+Recall that $\beta=1/\rho$. These transformations are defined for $N>1$.
+
+The motivation for these rescalings is to put the measures on an intuitive reference scale. In the naïve-type case (i.e. when the similarity matrix is the identity, $Z=I$), the familiar bounds are $1 \leq \rho \leq N$ and, equivalently, $1/N \leq \beta \leq 1$. The hatted measures map these reference intervals to $[0,1]$: rho_hat maps $\rho=1$ to 0 and $\rho=N$ to 1, while beta_hat maps $\beta=1/N$ to 0 and $\beta=1$ to 1.
+
+Importantly, these are reference bounds, not universal bounds. For general similarity matrices, $\rho$ has a lower bound of 1 but need not be bounded above by $N$. Reeve et al. discuss this distinction in Appendix S2.1.2 and give an example in Appendix S2.2.12 (the sexual contact network) in which $\rho>N$. Consequently, rho_hat can exceed 1 and beta_hat can be negative. Such values are mathematically possible and should not automatically be interpreted as errors; they indicate that the result lies outside the naïve-type reference interval.
+
+The number of classes $N$ is the number of columns in the counts matrix, including columns corresponding to empty classes.
+
 ## Ordinariness
 
 The **ordinariness** of an element is the abundance-weighted average of its
