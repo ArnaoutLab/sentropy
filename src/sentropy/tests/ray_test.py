@@ -626,6 +626,29 @@ def test_interset_ordinariness_uniqueness():
     expected2 = torch.as_tensor(expected, dtype=result2.dtype, device=result2.device)
     assert torch.allclose(result2, expected2)
 
+@mark.parametrize("backend", ["numpy", "torch"])
+def test_interset_ordinariness_empty_subset(backend):
+    X = np.array([[1.0, 0.0], [0.0, 1.0], [1.0, 0.0]])  # includes a duplicate
+    Y = np.array([[1.0, 0.0], [0.0, 1.0]])
+    # Columns: non-empty, empty, non-empty
+    Y_counts = np.array([[3, 0, 1], [1, 0, 0]])
+
+    def similarity(x, y):
+        return float((x * y).sum())
+
+    result = interset_ordinariness(X, Y, Y_counts, similarity, backend=backend, device="cpu")
+    expected = np.array([
+        [0.75, np.nan, 1.0],
+        [0.25, np.nan, 0.0],  # a true zero stays zero
+        [0.75, np.nan, 1.0],
+    ])
+    assert np.allclose(np.asarray(result), expected, equal_nan=True)
+
+    # A single, one-dimensional empty distribution
+    result = interset_ordinariness(X, Y, np.zeros(2), similarity, backend=backend, device="cpu")
+    assert result.shape == (3,)
+    assert np.isnan(np.asarray(result)).all()
+
 def test_y_abundance_length_mismatch_raises():
     """Y_abundance with 5 counts against Y with 4 rows must raise
     InvalidArgumentError, naming both sizes."""

@@ -746,10 +746,11 @@ def sentropy(
         if measure is None:
             measure = 'sre'
         ms = list(atleast_1d(measure))
-        if len(ms) != 1:
+        if len(ms) != 1 or ms[0] not in ("sre", "sce"):
             raise InvalidArgumentError(
                 f"With two inputs, exactly one measure is accepted; got {measure!r}."
             )
+        measure = str(ms[0])
         return sentropy_two_abundances(
         P_abundance=counts_a,
         Q_abundance=counts_b,
@@ -779,11 +780,9 @@ def interset_ordinariness(
     Calculate the ordinariness of elements of X with respect to Y.
 
     Y_abundance is interpreted as counts and normalized so that each
-    abundance distribution sums to one. A distribution that sums to
-    zero (an all-zero column of Y_abundance) is left all-zero instead
-    of becoming NaN: the resulting ordinariness entries are then 0,
-    i.e. the ordinariness of X with respect to an empty reference
-    community.
+    abundance distribution sums to one. Ordinariness with respect to an
+    empty distribution (an all-zero column of Y_abundance) is undefined,
+    and is returned as NaN.
 
     For each x_i in X, computes
 
@@ -813,8 +812,7 @@ def interset_ordinariness(
         (n_Y, n_distributions).
 
         For a two-dimensional array, each column is normalized
-        independently to sum to one. A column summing to zero stays
-        all-zero.
+        independently to sum to one. A column summing to zero yields NaN.
 
     similarity : callable
         Function taking one row from X and one row from Y and
@@ -870,9 +868,7 @@ def interset_ordinariness(
     )
 
     # Normalize counts independently for each abundance distribution.
-    # Guard 0/0 for zero-sum distributions: a zero total is replaced
-    # by 1, so an all-zero column stays all-zero (yielding an
-    # all-zero ordinariness) instead of turning into NaNs.
+    # Guard 0/0 for zero-sum distributions to avoid propagating NaN.
     abundance_totals = backend.sum(Y_abundance_unique, axis=0)
     safe_totals = abundance_totals + (abundance_totals == 0)
     Y_abundance_unique = Y_abundance_unique / safe_totals
@@ -903,6 +899,7 @@ def interset_ordinariness(
         max_inflight_tasks=max_inflight_tasks,
         backend=backend,
     )
+    result_unique[:, abundance_totals == 0] = float("nan")
 
     # Gather back per-element results (previously result_unique[
     # X_inverse], which relied on implicit numpy-index-on-tensor
