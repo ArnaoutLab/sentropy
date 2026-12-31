@@ -57,19 +57,12 @@ to one, so classes of different sizes are directly comparable.
 For a dataset with a single class, $\alpha = \gamma$ and $\beta = 1$.
 
 ## Hatted measures
-The hatted measures rho_hat and beta_hat are not standard measures in the original Leinster–Cobbold–Reeve (LCR) framework. They are rescaled versions of rho and beta, respectively, using the number of classes, $N$:
-
-$\hat{\rho} = \frac{\rho-1}{N-1},$
-$\hat{\beta} = \frac{\beta-\frac{1}{N}}{1-\frac{1}{N}}
-= \frac{N\beta-1}{N-1}.$
-
-Recall that $\beta=1/\rho$. These transformations are defined for $N>1$.
-
-The motivation for these rescalings is to put the measures on an intuitive reference scale. In the naïve-type case (i.e. when the similarity matrix is the identity, $Z=I$), the familiar bounds are $1 \leq \rho \leq N$ and, equivalently, $1/N \leq \beta \leq 1$. The hatted measures map these reference intervals to $[0,1]$: rho_hat maps $\rho=1$ to 0 and $\rho=N$ to 1, while beta_hat maps $\beta=1/N$ to 0 and $\beta=1$ to 1.
-
-Importantly, these are reference bounds, not universal bounds. For general similarity matrices, $\rho$ has a lower bound of 1 but need not be bounded above by $N$. Reeve et al. discuss this distinction in Appendix S2.1.2 and give an example in Appendix S2.2.12 (the sexual contact network) in which $\rho>N$. Consequently, rho_hat can exceed 1 and beta_hat can be negative. Such values are mathematically possible and should not automatically be interpreted as errors; they indicate that the result lies outside the naïve-type reference interval.
-
-The number of classes $N$ is the number of columns in the counts matrix, including columns corresponding to empty classes.
+The hatted measures rho_hat and beta_hat are not standard measures found in the Leinster-Cobbold-Reeve literature. As mentioned above, they are basically rescaled versions of rho and beta using the number of classes ($N$). The formulas for them are:
+$\hat{\rho} = \frac{\rho-1}{N-1}$
+and
+$\hat{\beta} = \frac{\beta-\frac{1}{N}}{1-\frac{1}{N}}$
+In the formulas above, we treat $\rho$ as if it is bounded below by 1, and above by $N$ (and the bounds for $\beta$ are the reciprocal of the bounds for $\rho$). Technically speaking, $\rho$ is indeed lower bounded by 1, but it does not have a strict upper bound, as discussed in [Reeve et al.](https://arxiv.org/abs/1404.6520). However, in the naive-type case (i.e. in the similarity-insensitive case), the metacommunity version of $\rho$ (denoted by $R$ in Reeve et al.) is upper bounded by $N$, so we adopted $N$ as a reference scale for the upper bound. 
+We note that in pathological cases where $\rho > N$ (e.g. the sexual contact network in Reeve et al.'s section S2.2.12, $\hat{\beta}$ becomes negative.
 
 ## Ordinariness
 
