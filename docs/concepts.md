@@ -63,7 +63,7 @@ $\hat{\rho} = \frac{\rho-1}{N-1},$
 $\hat{\beta} = \frac{\beta-\frac{1}{N}}{1-\frac{1}{N}}.$
 
 In the formulas above, we treat $\rho$ as if it is bounded below by 1, and above by $N$ (and the bounds for $\beta$ are the reciprocal of the bounds for $\rho$). Technically speaking, $\rho$ is indeed lower bounded by 1, but it does not have a strict upper bound, as discussed in [Reeve et al.](https://arxiv.org/abs/1404.6520). However, in the naive-type case (i.e. in the similarity-insensitive case), the metacommunity version of $\rho$ (denoted by $R$ in Reeve et al.) is upper bounded by $N$, so we adopted $N$ as a reference scale for the upper bound. 
-We note that in pathological cases where $\rho > N$ (e.g. the sexual contact network in Reeve et al.'s section S2.2.12, $\hat{\beta}$ becomes negative.
+We note that in pathological cases where $\rho > N$ (e.g. the sexual contact network in Reeve et al.'s section S2.2.12), $\hat{\beta}$ becomes negative.
 
 ## Ordinariness
 
