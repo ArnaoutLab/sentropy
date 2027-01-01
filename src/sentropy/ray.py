@@ -14,7 +14,9 @@ from sentropy.similarity import (
     SimilarityFromSymmetricFunction,
     weighted_similarity_chunk_nonsymmetric,
     weighted_similarity_chunk_symmetric,
+    _check_labels_match,
 )
+from sentropy.exceptions import InvalidArgumentError
 from sentropy.backend import get_backend
 
 def _recommend_chunk_params(n_X, n_Y):
@@ -31,55 +33,6 @@ def _recommend_chunk_params(n_X, n_Y):
     max_inflight = min(4 * num_cpus, 256)  # cap at 256 to limit memory
     
     return chunk_size, max_inflight
-
-def _interset_weighted_abundances_ray(
-    similarity,
-    X,
-    Y,
-    relative_abundance,
-    chunk_size,
-    max_inflight_tasks,
-    backend,
-):
-    weighted_similarity_chunk = ray.remote(
-        weighted_similarity_chunk_nonsymmetric
-    )
-
-    X_ref = ray.put(X)
-    Y_ref = ray.put(Y)
-    abundance_ref = ray.put(relative_abundance)
-
-    futures = []
-    results = []
-
-    def process_refs(refs):
-        for chunk_index, abundance_chunk, _ in ray.get(refs):
-            results.append((chunk_index, abundance_chunk))
-
-    for chunk_index in range(0, X.shape[0], chunk_size):
-        if len(futures) >= max_inflight_tasks:
-            ready_refs, futures = ray.wait(futures)
-            process_refs(ready_refs)
-
-        futures.append(
-            weighted_similarity_chunk.remote(
-                similarity=similarity,
-                X=X_ref,
-                Y=Y_ref,
-                relative_abundance=abundance_ref,
-                backend=backend,
-                chunk_size=chunk_size,
-                chunk_index=chunk_index,
-                return_Z=False,
-            )
-        )
-
-    process_refs(futures)
-
-    results.sort(key=lambda x: x[0])
-
-    return backend.concatenate([result for _, result in results])
-
 
 class SimilarityFromRayFunction(SimilarityFromFunction):
     """Similarity from a callable pairwise function, parallelized
@@ -109,6 +62,12 @@ class SimilarityFromRayFunction(SimilarityFromFunction):
     backend : BaseBackend, optional
         As in Similarity. Note each worker executes the matmul with
         the same backend.
+    species_labels : sequence, optional
+        Names of the species (the rows of Y if given, otherwise of X).
+    Y : ndarray or DataFrame, optional
+        Reference set, one row per species. If given, func(x, y) is
+        evaluated for rows x of X and y of Y, and abundances refer to
+        the rows of Y. Defaults to None: X is compared with itself.
 
     Notes
     -----
@@ -129,14 +88,31 @@ class SimilarityFromRayFunction(SimilarityFromFunction):
         similarities_out: Union[ndarray, None] = None,
         backend=None,
         species_labels=None,
+        Y: Union[ndarray, DataFrame, None] = None,
     ) -> None:
-        chunk_size, max_inflight_tasks = _recommend_chunk_params(X.shape[0], X.shape[0])
+        n_Y = X.shape[0] if Y is None else Y.shape[0]
+        chunk_size, max_inflight_tasks = _recommend_chunk_params(X.shape[0], n_Y)
         super().__init__(func, X, chunk_size, similarities_out, species_labels=species_labels)
         self.max_inflight_tasks = max_inflight_tasks
         self.backend = backend or get_backend("numpy")
+        self.Y = Y
 
     def get_Y(self):
-        return None
+        return self.Y
+
+    def validate_species(self, n_species: int, species_names=None) -> None:
+        """With a reference set Y, the species are the rows of Y, not X."""
+        if self.Y is None:
+            super().validate_species(n_species, species_names)
+            return
+        if self.Y.shape[0] != n_species:
+            raise InvalidArgumentError(
+                f"Y_abundance has {n_species} entries but Y has "
+                f"{self.Y.shape[0]} rows; they must correspond one-to-one."
+            )
+        if self.species_labels is not None and species_names is not None:
+            _check_labels_match(self.species_labels, species_names,
+                                "row labels (index) of Y")
 
     def weighted_abundances(
         self,

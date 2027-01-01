@@ -30,7 +30,6 @@ from numpy.linalg import norm
 from sentropy import Set, sentropy
 from sentropy.backend import get_backend
 from sentropy.ray import (
-    _interset_weighted_abundances_ray,
     SimilarityFromRayFunction,
     SimilarityFromSymmetricRayFunction,
     weighted_similarity_chunk_nonsymmetric
@@ -320,31 +319,41 @@ def _dot_similarity(x, y):
     return float(dot(x, y))
 
 
-# ── 1. _interset_weighted_abundances_ray ─────────────────
-def test_interset_weighted_abundances_ray_triggers_backpressure():
-    """Force max_inflight_tasks < number of chunks so the
-    `if len(futures) >= max_inflight_tasks` branch executes."""
-    backend = get_backend("numpy")
+# ── 1. SimilarityFromRayFunction with a reference set Y ──
+def test_similarity_from_ray_function_with_Y():
     rng = random.default_rng(42)
-    X = rng.random((10, 3))
-    Y = rng.random((10, 3))
-    abundance = rng.random((10, 2))
+    X, Y, abundance = rng.random((10, 3)), rng.random((4, 3)), rng.random((4, 2))
+    Z = zeros((10, 4))
+    obj = SimilarityFromRayFunction(_dot_similarity, X, similarities_out=Z, Y=Y)
+    obj.chunk_size, obj.max_inflight_tasks = 2, 2  # triggers backpressure
 
-    # chunk_size=2  → 5 chunks
-    # max_inflight=2 → after 2 futures are in flight, backpressure triggers
-    result = _interset_weighted_abundances_ray(
-        similarity=_dot_similarity,
-        X=X,
-        Y=Y,
-        relative_abundance=abundance,
-        chunk_size=2,
-        max_inflight_tasks=2,
-        backend=backend,
-    )
+    obj.validate_species(4)
+    with raises(InvalidArgumentError):
+        obj.validate_species(10)
+    assert allclose(obj.weighted_abundances(abundance), X @ Y.T @ abundance)
+    assert allclose(Z, X @ Y.T)
 
-    assert result.shape == (10, 2)
-    # Sanity: result should be finite
-    assert np_all(isfinite(result))
+
+@mark.parametrize("table", [pd.Series, pd.DataFrame])
+def test_interset_ordinariness_checks_labels(table):
+    X = np.eye(2)
+    Y = pd.DataFrame(np.eye(2), index=["cat", "dog"])
+
+    result = interset_ordinariness(X, Y, table([9, 1], index=["cat", "dog"]), _dot_similarity)
+    assert allclose(np.asarray(result).ravel(), [0.9, 0.1])
+    for labels in (["dog", "cat"], ["cat", "cow"]):
+        with raises(InvalidArgumentError):
+            interset_ordinariness(X, Y, table([9, 1], index=labels), _dot_similarity)
+
+
+def test_interset_ordinariness_unequal_sizes_and_duplicates():
+    X = np.eye(2)[[0, 1, 0]]
+    Y = pd.DataFrame(np.eye(2)[[0, 1, 1, 0]], index=list("abcd"))
+    counts = pd.Series([1, 2, 3, 4], index=list("abcd"))
+
+    result = interset_ordinariness(X, Y, counts, _dot_similarity)
+
+    assert allclose(result, [0.5, 0.5, 0.5])
 
 
 # ── 2. SimilarityFromRayFunction.weighted_abundances ────
