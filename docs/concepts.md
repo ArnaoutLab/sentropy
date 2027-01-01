@@ -65,6 +65,89 @@ $\hat{\beta} = \frac{\beta-\frac{1}{N}}{1-\frac{1}{N}}.$
 In the formulas above, we treat $\rho$ as if it is bounded below by 1, and above by $N$ (and the bounds for $\beta$ are the reciprocal of the bounds for $\rho$). Technically speaking, $\rho$ is indeed lower bounded by 1, but it does not have a strict upper bound, as discussed in [Reeve et al.](https://arxiv.org/abs/1404.6520). However, in the naive-type case (i.e. in the similarity-insensitive case), the metacommunity version of $\rho$ (denoted by $R$ in Reeve et al.) is upper bounded by $N$, so we adopted $N$ as a reference scale for the upper bound. 
 We note that in pathological cases where $\rho > N$ (e.g. the sexual contact network in Reeve et al.'s section S2.2.12), $\hat{\beta}$ becomes negative.
 
+## Similarity-sensitive relative entropy and cross-entropy
+
+The two-input measures `sre` (similarity-sensitive relative entropy) and `sce` (similarity-sensitive cross-entropy) are not standard measures in the Leinster-Cobbold-Reeve framework. They are similarity-sensitive generalizations of relative entropy and cross-entropy, respectively. Let $P=(p_i)$ and $Q=(q_i)$ be normalized abundance distributions over the same set of elements, and let $Z$ be their shared similarity matrix. Define the ordinariness of element $i$ with respect to a distribution $P$ as
+
+$$
+\mathcal{O}_i(P)=\sum_j Z_{ij}p_j,
+$$
+
+and analogously for $Q$.
+
+The effective-number form of SRE is
+
+$$
+{}^{q}\!D_{\mathrm{SRE}}(P\|Q)
+=
+\left(
+\sum_i p_i
+\left[
+\frac{\mathcal{O}_i(P)}
+{\mathcal{O}_i(Q)}
+\right]^{q-1}
+\right)^{\frac{1}{q-1}}.
+$$
+
+The corresponding entropy (nats) is
+
+$$
+{}^{q}\!H_{\mathrm{SRE}}(P\|Q)
+=
+\frac{1}{q-1}
+\log
+\left(
+\sum_i p_i
+\left[
+\frac{\mathcal{O}_i(P)}
+{\mathcal{O}_i(Q)}
+\right]^{q-1}
+\right).
+$$
+
+Similarly, the effective-number form of SCE is
+
+$$
+{}^{q}\!D_{\mathrm{SCE}}(P,Q)
+=
+\left(
+\sum_i p_i
+\mathcal{O}_i(Q)^{q-1}
+\right)^{\frac{1}{1-q}}.
+$$
+
+The corresponding entropy (nats) is
+
+$$
+{}^{q}\!H_{\mathrm{SCE}}(P,Q)
+=
+\frac{1}{1-q}
+\log
+\left(
+\sum_i p_i
+\mathcal{O}_i(Q)^{q-1}
+\right).
+$$
+
+At $q=1$, the expressions are defined by continuity, giving
+
+$$
+H_{\mathrm{SRE}}(P\|Q)
+=
+\sum_i p_i
+\log\frac{\mathcal{O}_i(P)}{\mathcal{O}_i(Q)}
+$$
+
+and
+
+$$
+H_{\mathrm{SCE}}(P,Q)
+=
+-\sum_i p_i\log\mathcal{O}_i(Q).
+$$
+
+The SRE and SCE measures are directional: $P$ supplies the weighting distribution, while $Q$ supplies the reference ordinariness in both cases. When `eff_no=True` (the default), the package returns the effective-number forms; when `eff_no=False`, it returns the entropy forms in nats.
+
 ## Ordinariness
 
 The **ordinariness** of an element is the abundance-weighted average of its
