@@ -78,8 +78,7 @@ and analogously for $Q$.
 The effective-number form of SRE is
 
 $$
-{}^{q}\!D_{\mathrm{SRE}}(P\|Q)
-=
+{}^{q}\!D_{\mathrm{SRE}}(P\|Q) =
 \left(
 \sum_i p_i
 \left[
@@ -92,8 +91,7 @@ $$
 The corresponding entropy (nats) is
 
 $$
-{}^{q}\!H_{\mathrm{SRE}}(P\|Q)
-=
+{}^{q}\!H_{\mathrm{SRE}}(P\|Q) =
 \frac{1}{q-1}
 \log
 \left(
@@ -108,8 +106,7 @@ $$
 Similarly, the effective-number form of SCE is
 
 $$
-{}^{q}\!D_{\mathrm{SCE}}(P,Q)
-=
+{}^{q}\!D_{\mathrm{SCE}}(P,Q) =
 \left(
 \sum_i p_i
 \mathcal{O}_i(Q)^{q-1}
@@ -119,8 +116,7 @@ $$
 The corresponding entropy (nats) is
 
 $$
-{}^{q}\!H_{\mathrm{SCE}}(P,Q)
-=
+{}^{q}\!H_{\mathrm{SCE}}(P,Q) =
 \frac{1}{1-q}
 \log
 \left(
@@ -132,8 +128,7 @@ $$
 At $q=1$, the expressions are defined by continuity, giving
 
 $$
-H_{\mathrm{SRE}}(P\|Q)
-=
+H_{\mathrm{SRE}}(P\|Q) =
 \sum_i p_i
 \log\frac{\mathcal{O}_i(P)}{\mathcal{O}_i(Q)}
 $$
@@ -141,8 +136,7 @@ $$
 and
 
 $$
-H_{\mathrm{SCE}}(P,Q)
-=
+H_{\mathrm{SCE}}(P,Q) =
 -\sum_i p_i\log\mathcal{O}_i(Q).
 $$
 
