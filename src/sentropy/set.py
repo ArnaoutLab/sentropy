@@ -25,7 +25,18 @@ from sentropy.backend import get_backend
 
 from torch import Tensor
 
-# set.py — add near the top, after imports, before `class Set:`
+def _import_ray():
+    """Return the sentropy.ray module, or explain how to do without it."""
+    try:
+        from sentropy import ray
+    except ImportError as exc:
+        raise ImportError(
+            "Similarity functions are parallelized with Ray by default, but "
+            "ray could not be imported. Install it with "
+            "`pip install 'sentropy[ray]'`, or pass `parallelize=False`."
+        ) from exc
+    return ray
+
 
 def build_similarity(
     similarity,
@@ -67,7 +78,7 @@ def build_similarity(
             raise ValueError("chunk_size cannot be None when similarity is a callable.")
         if symmetric:
             if parallelize:
-                from sentropy.ray import SimilarityFromRayFunction, SimilarityFromSymmetricRayFunction
+                SimilarityFromSymmetricRayFunction = _import_ray().SimilarityFromSymmetricRayFunction
                 return SimilarityFromSymmetricRayFunction(
                     func=similarity, X=X, backend=backend, species_labels=species_labels
                 )
@@ -76,7 +87,7 @@ def build_similarity(
             )
         else:
             if parallelize:
-                from sentropy.ray import SimilarityFromRayFunction, SimilarityFromSymmetricRayFunction
+                SimilarityFromRayFunction = _import_ray().SimilarityFromRayFunction
                 return SimilarityFromRayFunction(
                     func=similarity, X=X, backend=backend, species_labels=species_labels
                 )

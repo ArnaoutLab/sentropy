@@ -7,6 +7,7 @@ ray = importorskip(
 
 import numpy as np
 import pandas as pd
+import sys
 import torch
 from numpy import (
     sqrt,
@@ -533,8 +534,21 @@ def test_raises_when_sfargs_index_does_not_match_species_names():
         sfargs=sfargs,
         chunk_size=10,
         symmetric=True,
-        return_dataframe=True)    
+        return_dataframe=True)
 
+@mark.parametrize("symmetric", [False, True])
+def test_similarity_function_without_ray(monkeypatch, symmetric):
+    # Make `from sentropy import ray` fail, as on an install without Ray.
+    monkeypatch.setitem(sys.modules, "sentropy.ray", None)
+    monkeypatch.delattr(sys.modules["sentropy"], "ray", raising=False)
+
+    with raises(ImportError, match="parallelize=False"):
+        sentropy(
+            np.array([3, 4]),
+            similarity=lambda a, b: 1.0,
+            sfargs=np.array([[0.0], [1.0]]),
+            symmetric=symmetric,
+        )    
 
 def test_sre_with_similarity_from_function():
     sfargs = np.array([[1, 2], [3, 4], [5, 6]])
