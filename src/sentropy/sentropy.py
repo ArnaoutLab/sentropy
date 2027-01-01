@@ -780,9 +780,10 @@ def interset_ordinariness(
     Calculate the ordinariness of elements of X with respect to Y.
 
     Y_abundance is interpreted as counts and normalized so that each
-    abundance distribution sums to one. Ordinariness with respect to an
-    empty distribution (an all-zero column of Y_abundance) is undefined,
-    and is returned as NaN.
+    abundance distribution sums to one. Counts are validated like on the
+    other paths: they must be finite, non-negative and not all zero.
+    Ordinariness with respect to an empty distribution (an all-zero column
+    next to non-empty ones) is undefined, and is returned as NaN.
 
     For each x_i in X, computes
 
@@ -812,7 +813,8 @@ def interset_ordinariness(
         (n_Y, n_distributions).
 
         For a two-dimensional array, each column is normalized
-        independently to sum to one. A column summing to zero yields NaN.
+        independently to sum to one. A column summing to zero yields NaN,
+        unless every column does, which raises.
 
     similarity : callable
         Function taking one row from X and one row from Y and
@@ -832,6 +834,12 @@ def interset_ordinariness(
         shape (n_X,). If Y_abundance is two-dimensional, returns an
         array with shape (n_X, n_distributions). The result type
         matches the backend.
+
+    Raises
+    ------
+    InvalidArgumentError
+        If Y_abundance does not match Y in length, contains negative,
+        NaN or infinite values, or is entirely zero.
     """
     backend = get_backend(backend, device=device)
 
@@ -853,25 +861,24 @@ def interset_ordinariness(
     if one_dimensional:
         Y_abundance = Y_abundance.reshape(-1, 1)
 
+    # Validate the counts (on the raw rows, before duplicates are summed)
+    # and normalize each distribution, exactly as the other paths do.
+    abundance = Abundance(counts=Y_abundance, backend=backend)
+
     # Deduplicate rows via the backend (previously np.unique on both,
     # which copied CPU tensors to host memory and raised for cuda/mps
     # tensors).
     X_unique, X_inverse = backend.unique_rows(X, return_inverse=True)
     Y_unique, Y_inverse = backend.unique_rows(Y, return_inverse=True)
 
-    # Sum counts for duplicate elements. Stays on the backend's dtype
-    # and device (previously numpy float64 regardless of backend).
+    # Sum abundances for duplicate elements. Stays on the backend's dtype
+    # and device.
     Y_abundance_unique = backend.index_add(
         index=Y_inverse,
-        source=Y_abundance,
+        source=abundance.normalized_subset_abundance,
         out_shape=(Y_unique.shape[0], Y_abundance.shape[1]),
     )
-
-    # Normalize counts independently for each abundance distribution.
-    # Guard 0/0 for zero-sum distributions to avoid propagating NaN.
-    abundance_totals = backend.sum(Y_abundance_unique, axis=0)
-    safe_totals = abundance_totals + (abundance_totals == 0)
-    Y_abundance_unique = Y_abundance_unique / safe_totals
+    empty = abundance.subset_normalizing_constants == 0
 
     try:
         from sentropy.ray import (
@@ -899,7 +906,7 @@ def interset_ordinariness(
         max_inflight_tasks=max_inflight_tasks,
         backend=backend,
     )
-    result_unique[:, abundance_totals == 0] = float("nan")
+    result_unique[:, empty] = float("nan")
 
     # Gather back per-element results (previously result_unique[
     # X_inverse], which relied on implicit numpy-index-on-tensor

@@ -644,10 +644,18 @@ def test_interset_ordinariness_empty_subset(backend):
     ])
     assert np.allclose(np.asarray(result), expected, equal_nan=True)
 
-    # A single, one-dimensional empty distribution
-    result = interset_ordinariness(X, Y, np.zeros(2), similarity, backend=backend, device="cpu")
-    assert result.shape == (3,)
-    assert np.isnan(np.asarray(result)).all()
+@mark.parametrize("backend", ["numpy", "torch"])
+@mark.parametrize(
+    "Y_counts",
+    [[0, 0], [[0, 0], [0, 0]], [3, -1], [1, np.nan], [1, np.inf]],
+)
+def test_interset_ordinariness_invalid_counts_raise(backend, Y_counts):
+    X = np.array([[1.0, 0.0], [0.0, 1.0]])
+
+    with raises(InvalidArgumentError):
+        interset_ordinariness(
+            X, X, np.array(Y_counts), lambda a, b: 0.5, backend=backend, device="cpu"
+        )
 
 def test_y_abundance_length_mismatch_raises():
     """Y_abundance with 5 counts against Y with 4 rows must raise
