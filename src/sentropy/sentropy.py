@@ -5,7 +5,7 @@ from numpy import (
     atleast_1d,
     errstate
 )
-from pandas import DataFrame
+from pandas import DataFrame, Series
 
 from sentropy.abundance import Abundance, joint_ordinariness, parse_counts
 from sentropy.backend import get_backend
@@ -13,7 +13,7 @@ from sentropy.exceptions import InvalidArgumentError
 
 
 from sentropy.set import Set, build_similarity
-from sentropy.similarity import _check_labels_agree
+from sentropy.similarity import _check_labels_agree, _is_default_index
 from sentropy.spectral import vendi_score
 from sentropy.powermean import power_mean
 
@@ -839,21 +839,22 @@ def interset_ordinariness(
     ------
     InvalidArgumentError
         If Y_abundance does not match Y in length, contains negative,
-        NaN or infinite values, or is entirely zero.
+        NaN or infinite values, or is entirely zero. Also if Y and
+        Y_abundance are both labelled (pandas, non-default index) and
+        their labels or label order differ.
     """
     backend = get_backend(backend, device=device)
 
+    # Read species labels before the conversions below drop them.
+    Y_species, count_species = (
+        None
+        if not isinstance(table, (DataFrame, Series)) or _is_default_index(table.index)
+        else list(table.index)
+        for table in (Y, Y_abundance)
+    )
+
     # Convert abundance counts to the backend's array type.
     Y_abundance = backend.asarray(Y_abundance)
-
-    # Fail loudly on misaligned inputs instead of scattering counts
-    # against the wrong rows.
-    n_Y = Y.shape[0]
-    if Y_abundance.shape[0] != n_Y:
-        raise InvalidArgumentError(
-            f"Y_abundance has {Y_abundance.shape[0]} entries but Y has "
-            f"{n_Y} rows; they must correspond one-to-one."
-        )
 
     # Keep track of whether the user supplied a single distribution.
     one_dimensional = Y_abundance.ndim == 1
@@ -865,26 +866,8 @@ def interset_ordinariness(
     # and normalize each distribution, exactly as the other paths do.
     abundance = Abundance(counts=Y_abundance, backend=backend)
 
-    # Deduplicate rows via the backend (previously np.unique on both,
-    # which copied CPU tensors to host memory and raised for cuda/mps
-    # tensors).
-    X_unique, X_inverse = backend.unique_rows(X, return_inverse=True)
-    Y_unique, Y_inverse = backend.unique_rows(Y, return_inverse=True)
-
-    # Sum abundances for duplicate elements. Stays on the backend's dtype
-    # and device.
-    Y_abundance_unique = backend.index_add(
-        index=Y_inverse,
-        source=abundance.normalized_subset_abundance,
-        out_shape=(Y_unique.shape[0], Y_abundance.shape[1]),
-    )
-    empty = abundance.subset_normalizing_constants == 0
-
     try:
-        from sentropy.ray import (
-            _interset_weighted_abundances_ray,
-            _recommend_chunk_params,
-        )
+        from sentropy.ray import SimilarityFromRayFunction
     except ImportError as exc:  # pragma: no cover
         raise ImportError(
             "interset_ordinariness() parallelizes with Ray, but ray "
@@ -893,19 +876,28 @@ def interset_ordinariness(
             "optional extra)."
         ) from exc
 
-    chunk_size, max_inflight_tasks = _recommend_chunk_params(
-        X.shape[0], Y.shape[0]
-    )
+    # Deduplicate rows via the backend (previously np.unique on both,
+    # which copied CPU tensors to host memory and raised for cuda/mps
+    # tensors).
+    X_unique, X_inverse = backend.unique_rows(X, return_inverse=True)
 
-    result_unique = _interset_weighted_abundances_ray(
-        similarity=similarity,
-        X=X_unique,
-        Y=Y_unique,
-        relative_abundance=Y_abundance_unique,
-        chunk_size=chunk_size,
-        max_inflight_tasks=max_inflight_tasks,
-        backend=backend,
+    # Validate against the original Y, whose rows match the counts.
+    sim = SimilarityFromRayFunction(
+        similarity, X_unique, backend=backend, species_labels=Y_species, Y=Y
     )
+    sim.validate_species(Y_abundance.shape[0], count_species)
+
+    # Then compute with duplicate rows of Y merged, summing their abundances.
+    # Stays on the backend's dtype and device.
+    sim.Y, Y_inverse = backend.unique_rows(Y, return_inverse=True)
+    Y_abundance_unique = backend.index_add(
+        index=Y_inverse,
+        source=abundance.normalized_subset_abundance,
+        out_shape=(sim.Y.shape[0], Y_abundance.shape[1]),
+    )
+    empty = abundance.subset_normalizing_constants == 0
+
+    result_unique = sim.weighted_abundances(Y_abundance_unique)
     result_unique[:, empty] = float("nan")
 
     # Gather back per-element results (previously result_unique[
