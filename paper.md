@@ -66,15 +66,15 @@ bibliography: paper.bib
 
 # Summary
 
-Entropy, the main measure of information content, uncertainty, diversity, surprise, and disorder across many fields, derives exclusively from elements' frequencies, ignoring the rich information encoded by elements' similarities. Similarity-sensitive entropy or "sentropy" captures this missing information [@LeinsterCobbold2012, @reeve2016partitiondiversity, @leinsterEntropyDiversityAxiomatic2020]. The `sentropy` Python package calculates traditional entropy's sentropic counterparts, including variants by Rényi order $\alpha$/Hill viewpoint parameter $q$ (the Rényi sentropies, with Shannon sentropy for $\alpha=q=1$), sentropic versions of Hill's diversity indicies [@hill1973diversity] (the similarity-sensitive effective/D-number forms of Shannon entropy, Simpson's index, the Berger-Parker index, etc.), and both the Leinster-Cobbold-Reeve (LCR) family of measures and the Vendi scores (quantum sentropies) [@nguyenComparingFrameworksSimilarityaware]. `sentropy` also calculates sentropic $\alpha$, $\beta$, and $\gamma$ diversities, relative sentropy (the sentropic generalization of Kullback-Leibler divergence), and cross sentropy. The package has 100% code coverage and is optimized for speed and large datasets.
+Entropy, the main measure of information content, uncertainty, diversity, surprise, and disorder across many fields, derives exclusively from elements' frequencies, ignoring the rich information encoded by elements' similarities. Similarity-sensitive entropy or "sentropy" captures this missing information [@LeinsterCobbold2012, @reeve2016partitiondiversity, @leinsterEntropyDiversityAxiomatic2020]. The `sentropy` Python package calculates traditional entropy's sentropic counterparts, including variants by Rényi order $\alpha$/Hill viewpoint parameter $q$ (the Rényi sentropies, with Shannon sentropy for $\alpha=q=1$), sentropic versions of Hill's diversity indices [@hill1973diversity] (the similarity-sensitive effective/D-number forms of Shannon entropy, Simpson's index, the Berger-Parker index, etc.), and both the Leinster-Cobbold-Reeve (LCR) family of measures and the Vendi scores (quantum sentropies) [@nguyenComparingFrameworksSimilarityaware]. `sentropy` also calculates sentropic $\alpha$, $\beta$, and $\gamma$ diversities, relative sentropy (the sentropic generalization of Kullback-Leibler divergence), and cross sentropy. The package has 100% code coverage and is optimized for speed and large datasets.
 
 # Statement of need
 Shannon entropy and related "traditional" entropies measure the information encoded by the frequency distribution of a system's unique elements. Similarities among elements encode additional information. Some applications:
 
-- **Biological sciences:** immunomes (incorporating sequence, structural, and/or functional similarities between antibodies and between T-cell receptors) [@aroraRepertoirescaleMeasuresAntigen2022], microbiomes (genetic and/or metabolic similarities microorganisms), viromes (sequence and/or tropism similarities among viruses), transcriptomes (RNA transcripts), sequencing libraries (sequences), biomes (species)
+- **Biological sciences:** immunomes (incorporating sequence, structural, and/or functional similarities between antibodies and between T-cell receptors) [@aroraRepertoirescaleMeasuresAntigen2022], microbiomes (genetic and/or metabolic similarities among microorganisms), viromes (sequence and/or tropism similarities among viruses), transcriptomes (RNA transcripts), sequencing libraries (sequences), biomes (species)
 - **Medical sciences:** imaging datasets (similarities among images) [@couch2024beyond], diseases, patient cohorts (patients), drug candidates, diets (foods)
 - **Physical sciences:** materials, chemical compounds, minerals, geography and terrain
-- **Engineering/industry:** machine learning (similarities among elements in image/text/video datasets), supply chains, industries (e.g. for antitrust determination), investment porfolios
+- **Engineering/industry:** machine learning (similarities among elements in image/text/video datasets), supply chains, industries (e.g. for antitrust determination), investment portfolios
 - **Social sciences:** populations, societies, political organizations, boards of directors, classrooms, committees (to optimize representation), sports teams (similarities among players), museums (exhibits/artwork)
 
 The `sentropy` package is designed to calculate the full range of sentropic quantities in these and other contexts.
@@ -107,7 +107,7 @@ The authors used GitHub Copilot for inline code suggestions, and also used the L
 - Alexandra Morgan: Software (original greylock implementation), Investigation (metagenomics section), Writing
 - Miao Li: Software (testing the relative-sentropy functionality)
 - Liza M. Quintana: Writing
-- Gabrielle Mazzon: Writing
+- Gabrielle Mazzoni: Writing
 - Ghee Rye Lee: Writing
 - Rima Arnaout: Supervision, Funding acquisition
 - Ramy Arnaout: Conceptualization, Supervision, Writing – original draft, Funding acquisition
