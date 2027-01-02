@@ -555,11 +555,11 @@ The output is a table with the requested measures for each viewpoint `q`. If no 
 
 The Vendi score can also be computed, but it cannot be combined with the other measures in a single call, for example:
 ```
-sentropy -i ${DATA_DIR}counts.csv -similarity ${DATA_DIR}similarity.csv -measure vendi -q 1
+sentropy -i ${DATA_DIR}count1.csv -similarity ${DATA_DIR}similarity.csv -measure vendi -q 1
 ```
 To save the result table to a file, pass `-o` (note that the output is always tab-delimited):
 ```
-sentropy -i ${DATA_DIR}counts.csv -similarity ${DATA_DIR}similarity.csv -q 0 1 inf -o results.tsv
+sentropy -i ${DATA_DIR}count1.csv -similarity ${DATA_DIR}similarity.csv -q 0 1 inf -o results.tsv
 ```
 
 ## Two input files: relative sentropy and cross-sentropy
@@ -598,4 +598,4 @@ To date, we know of no other python package that implements all the measures def
 Please see [release history](https://github.com/ArnaoutLab/sentropy/blob/main/docs/changelog.md)
 
 # Community Guidelines
-Please see [community](https://github.com/ArnaoutLab/sentropy/blob/main/docs/community.md) if you wish to wishing to contribute to the software, report issues or problems with the software, or seek support
+Please see [community](https://github.com/ArnaoutLab/sentropy/blob/main/docs/community.md) if you wish to contribute to the software, report issues or problems with the software, or seek support
