@@ -218,8 +218,8 @@ class Set:
         Notes
         -----
         A subset with no individuals yields NaN for that entry. Other 
-        subsets are unaffected, except for "rho_hat" and "beta_hat": their
-        N counts every column of counts, including empty ones.
+        subsets are unaffected. For "rho_hat" and "beta_hat", N counts 
+        only the non-empty subsets.
         """
         if m not in self.MEASURES:
             raise (
@@ -258,13 +258,14 @@ class Set:
         if m in {"beta", "normalized_beta"}:
             diversity_measure = 1 / diversity_measure
 
-        if m == "rho_hat" and self.counts.shape[1] > 1:
-            N = self.counts.shape[1]
-            diversity_measure = (diversity_measure - 1) / (N - 1)
-
-        if m == "beta_hat" and self.counts.shape[1] > 1:
-            N = self.counts.shape[1]
-            diversity_measure = ((N / diversity_measure) - 1) / (N - 1)
+        if m in {"rho_hat", "beta_hat"}:
+            # N counts only the subsets that contain individuals
+            N = int((self.abundance.subset_normalizing_constants > 0).sum())
+            if N > 1:
+                if m == "rho_hat":
+                    diversity_measure = (diversity_measure - 1) / (N - 1)
+                else:
+                    diversity_measure = ((N / diversity_measure) - 1) / (N - 1)
 
         self.subset_diversity_hash[f"subset_{m}_q={q}"] = diversity_measure
 
@@ -298,9 +299,9 @@ class Set:
 
         Notes
         -----
-        Empty subsets have zero weight in the overall average. For
-        "rho_hat" and "beta_hat", they still count towards N, so they
-        affect the result.
+        Empty subsets have zero weight in the overall average. 
+        Empty subsets have zero weight in the overall average and are 
+        not counted in N for "rho_hat" and "beta_hat".
         """
 
         subset_diversity = self.subset_diversity(q, m, eff_no=True)

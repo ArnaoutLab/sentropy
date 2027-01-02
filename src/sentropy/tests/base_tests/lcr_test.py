@@ -918,6 +918,14 @@ def test_including_of_empty_subset_compatible_with_excluding():
     assert_frame_equal(result_w_empty_subset.dropna().reset_index(drop=True), \
         result_wout_empty_subset.reset_index(drop=True))
 
+def test_empty_subset_not_counted_in_hat_measures():
+    counts = {"a": array([1, 2, 0]), "b": array([0, 1, 3])}
+    padded = {**counts, "empty": array([0, 0, 0])}
+    for measure in ["rho_hat", "beta_hat"]:
+        expected = sentropy(counts, measure=measure, return_dataframe=True)
+        result = sentropy(padded, measure=measure, return_dataframe=True)
+        assert allclose(result[measure][0], expected[measure][0])
+
 @mark.parametrize(
     "index, columns",
     [
